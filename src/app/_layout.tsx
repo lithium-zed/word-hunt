@@ -14,9 +14,12 @@ export default function RootLayout() {
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: colors.bg },
-            animation: 'fade',
+            animation: 'slide_from_right',
+            animationDuration: 260,
           }}
-        />
+        >
+          <Stack.Screen name="game" options={{ animation: 'fade_from_bottom' }} />
+        </Stack>
       </ProgressProvider>
     </GestureHandlerRootView>
   );

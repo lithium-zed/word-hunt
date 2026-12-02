@@ -25,8 +25,9 @@ export default function SettingsScreen() {
     <SafeAreaView style={styles.screen}>
       <Header title="Settings" />
       <View style={styles.panel}>
-        <Row label="Sound effects" value={settings.sound} onChange={(value) => setSetting('sound', value)} />
-        <Row label="Music" value={settings.music} onChange={(value) => setSetting('music', value)} />
+        <Row label="Sound effects" value={settings.sound} onChange={(v) => setSetting('sound', v)} />
+        <Row label="Music" value={settings.music} onChange={(v) => setSetting('music', v)} />
+        <Row label="Vibration" value={settings.haptics} onChange={(v) => setSetting('haptics', v)} />
       </View>
 
       <Button
@@ -44,7 +45,7 @@ export default function SettingsScreen() {
   );
 }
 
-function Row({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
+function Row({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <View style={styles.row}>
       <Text style={styles.label}>{label}</Text>

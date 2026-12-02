@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Button from '../components/Button';
@@ -12,15 +13,21 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.logoWrap}>
+      <Animated.View entering={ZoomIn.springify().damping(12)} style={styles.logoWrap}>
         <Text style={styles.logo}>{APP_NAME.toUpperCase()}</Text>
         <Text style={styles.tag}>Find all the hidden words</Text>
-      </View>
+      </Animated.View>
 
       <View style={styles.buttons}>
-        <Button title={`Play  •  Level ${highestLevel}`} onPress={() => router.push('/levels')} />
-        <Button title="Unlimited" variant="secondary" onPress={() => router.push('/unlimited')} />
-        <Button title="Settings" variant="secondary" onPress={() => router.push('/settings')} />
+        <Animated.View entering={FadeInDown.delay(150).springify().damping(14)}>
+          <Button title={`Play  •  Level ${highestLevel}`} onPress={() => router.push('/levels')} />
+        </Animated.View>
+        <Animated.View entering={FadeInDown.delay(230).springify().damping(14)}>
+          <Button title="Unlimited" variant="secondary" onPress={() => router.push('/unlimited')} />
+        </Animated.View>
+        <Animated.View entering={FadeInDown.delay(310).springify().damping(14)}>
+          <Button title="Settings" variant="secondary" onPress={() => router.push('/settings')} />
+        </Animated.View>
       </View>
     </SafeAreaView>
   );

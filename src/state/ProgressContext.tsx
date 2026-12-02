@@ -1,19 +1,20 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { loadJSON, saveJSON } from './storage';
 
 export interface Settings {
   sound: boolean;
   music: boolean;
+  haptics: boolean; // vibration feedback while swiping
 }
 
 interface Saved {
-  highestLevel: number;
-  unlimitedSolved: Record<number, number>;
+  highestLevel: number; // highest unlocked campaign level (starts at 1)
+  unlimitedSolved: Record<number, number>; // grid size -> puzzles solved
   settings: Settings;
 }
 
 const KEY = 'wordhunt:v1';
-const DEFAULT: Saved = { highestLevel: 1, unlimitedSolved: {}, settings: { sound: true, music: true } };
+const DEFAULT: Saved = { highestLevel: 1, unlimitedSolved: {}, settings: { sound: true, music: true, haptics: true } };
 
 interface Ctx extends Saved {
   ready: boolean;
@@ -38,58 +39,36 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const update = useCallback((fn: (value: Saved) => Saved) => {
-    setData((previous) => {
-      const next = fn(previous);
-      if (next !== previous) saveJSON(KEY, next);
+  const update = useCallback((fn: (d: Saved) => Saved) => {
+    setData((prev) => {
+      const next = fn(prev);
+      if (next !== prev) saveJSON(KEY, next);
       return next;
     });
   }, []);
 
-  const completeLevel = useCallback(
-    (level: number) => {
-      update((current) =>
-        level >= current.highestLevel ? { ...current, highestLevel: level + 1 } : current
-      );
-    },
-    [update]
+  const value = useMemo<Ctx>(
+    () => ({
+      ...data,
+      ready,
+      completeLevel: (level) =>
+        update((d) => (level >= d.highestLevel ? { ...d, highestLevel: level + 1 } : d)),
+      recordUnlimited: (size) =>
+        update((d) => ({
+          ...d,
+          unlimitedSolved: { ...d.unlimitedSolved, [size]: (d.unlimitedSolved[size] ?? 0) + 1 },
+        })),
+      setSetting: (key, v) => update((d) => ({ ...d, settings: { ...d.settings, [key]: v } })),
+      resetProgress: () => update((d) => ({ ...DEFAULT, settings: d.settings })), // keeps settings
+    }),
+    [data, ready, update]
   );
-  const recordUnlimited = useCallback(
-    (size: number) => {
-      update((current) => ({
-        ...current,
-        unlimitedSolved: {
-          ...current.unlimitedSolved,
-          [size]: (current.unlimitedSolved[size] ?? 0) + 1,
-        },
-      }));
-    },
-    [update]
-  );
-  const setSetting = useCallback(
-    (key: keyof Settings, value: boolean) => {
-      update((current) => ({ ...current, settings: { ...current.settings, [key]: value } }));
-    },
-    [update]
-  );
-  const resetProgress = useCallback(() => {
-    update((current) => ({ ...DEFAULT, settings: current.settings }));
-  }, [update]);
-
-  const value: Ctx = {
-    ...data,
-    ready,
-    completeLevel,
-    recordUnlimited,
-    setSetting,
-    resetProgress,
-  };
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
 }
 
 export function useProgress(): Ctx {
-  const context = useContext(ProgressContext);
-  if (!context) throw new Error('useProgress must be used inside <ProgressProvider>');
-  return context;
+  const ctx = useContext(ProgressContext);
+  if (!ctx) throw new Error('useProgress must be used inside <ProgressProvider>');
+  return ctx;
 }

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { colors } from '../theme';
 
 type Props = {
@@ -11,19 +12,25 @@ type Props = {
 };
 
 export default function Button({ title, onPress, variant = 'primary', disabled, style }: Props) {
+  const scale = useSharedValue(1);
+  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [
-        styles.base,
-        styles[variant],
-        pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
-        disabled && { opacity: 0.4 },
-        style,
-      ]}
+      onPressIn={() => {
+        // eslint-disable-next-line react-hooks/immutability -- Press events update Reanimated shared values.
+        scale.value = withSpring(0.94, { damping: 15, stiffness: 400 });
+      }}
+      onPressOut={() => {
+        // eslint-disable-next-line react-hooks/immutability -- Press events update Reanimated shared values.
+        scale.value = withSpring(1, { damping: 9, stiffness: 300 });
+      }}
     >
-      <Text style={[styles.text, variant === 'primary' && { color: colors.dark }]}>{title}</Text>
+      <Animated.View style={[styles.base, styles[variant], disabled && { opacity: 0.4 }, style, animatedStyle]}>
+        <Text style={[styles.text, variant === 'primary' && { color: colors.dark }]}>{title}</Text>
+      </Animated.View>
     </Pressable>
   );
 }

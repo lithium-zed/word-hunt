@@ -16,7 +16,7 @@ export default function GameRoute() {
   const router = useRouter();
   const goBack = useGoBack();
   const { width } = useWindowDimensions();
-  const { completeLevel, recordUnlimited } = useProgress();
+  const { completeLevel, recordUnlimited, settings } = useProgress();
 
   const mode = params.mode === 'unlimited' ? 'unlimited' : 'campaign';
   const size = Number(params.size) || 5;
@@ -33,12 +33,14 @@ export default function GameRoute() {
   const boardSize = Math.min(width - 32, 440);
   const complete = puzzle.words.length > 0 && found.length === puzzle.words.length;
 
+  // Show the "complete" popup shortly after the last word is found.
   useEffect(() => {
     if (!complete) return;
-    const timer = setTimeout(() => setShowComplete(true), 600);
-    return () => clearTimeout(timer);
+    const t = setTimeout(() => setShowComplete(true), 600);
+    return () => clearTimeout(t);
   }, [complete]);
 
+  // Save progress once per puzzle.
   useEffect(() => {
     if (!complete || counted.current) return;
     counted.current = true;
@@ -75,7 +77,8 @@ export default function GameRoute() {
         puzzle={puzzle}
         boardSize={boardSize}
         found={found}
-        onWordFound={(word) => setFound((previous) => [...previous, word])}
+        onWordFound={(w) => setFound((prev) => [...prev, w])}
+        hapticsEnabled={settings.haptics}
       />
       <WordList puzzle={puzzle} found={found} />
 
