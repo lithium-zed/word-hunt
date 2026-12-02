@@ -6,6 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { BlurMask, Canvas, Path, RoundedRect, Skia, Text as SkiaText, useFont } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
+import { playFound, playSfx, playTick } from '../audio/sound';
 import { matchSelection, type PlacedWord, type Puzzle } from '../game/generatePuzzle';
 import { colors } from '../theme';
 
@@ -86,15 +87,20 @@ export default function GameBoard({ puzzle, boardSize, found, onWordFound, hapti
   const endC = useSharedValue(0);
   const trailOpacity = useSharedValue(0);
 
-  const tick = useCallback(() => {
+  const tick = useCallback((length: number) => {
+    playTick(length);
     if (hapticsEnabled) void Haptics.selectionAsync();
   }, [hapticsEnabled]);
 
   const finish = useCallback((r0: number, c0: number, r1: number, c1: number) => {
     const match = matchSelection(puzzle, { r: r0, c: c0 }, { r: r1, c: c1 });
+    const length = Math.max(Math.abs(r1 - r0), Math.abs(c1 - c0)) + 1;
     if (match && !found.some((f) => f.word === match.word)) {
+      playFound(found.length);
       if (hapticsEnabled) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       onWordFound(match);
+    } else if (!match && length >= 3) {
+      playSfx('miss');
     }
   }, [puzzle, found, hapticsEnabled, onWordFound]);
 
@@ -112,14 +118,15 @@ export default function GameBoard({ puzzle, boardSize, found, onWordFound, hapti
           endR.value = r;
           endC.value = c;
           trailOpacity.value = withTiming(1, { duration: 60 });
-          scheduleOnRN(tick);
+          scheduleOnRN(tick, 1);
         })
         .onUpdate((e) => {
           const next = snapEnd(startR.value, startC.value, e.x, e.y, cell, size);
           if (next.r !== endR.value || next.c !== endC.value) {
             endR.value = next.r;
             endC.value = next.c;
-            scheduleOnRN(tick);
+            const length = Math.max(Math.abs(next.r - startR.value), Math.abs(next.c - startC.value)) + 1;
+            scheduleOnRN(tick, length);
           }
         })
         .onFinalize(() => {

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import Header from '../components/Header';
 import { useProgress } from '../state/ProgressContext';
 import { sizeForLevel } from '../game/tiers';
+import { playSfx } from '../audio/sound';
 import { colors } from '../theme';
 
 const COLS = 5;
@@ -37,10 +38,14 @@ export default function LevelsScreen() {
           const size = sizeForLevel(item);
           return (
             <Pressable
-              disabled={locked}
-              onPress={() =>
-                router.push({ pathname: '/game', params: { mode: 'campaign', level: String(item) } })
-              }
+              onPress={() => {
+                if (locked) {
+                  playSfx('locked');
+                  return;
+                }
+                playSfx('tap');
+                router.push({ pathname: '/game', params: { mode: 'campaign', level: String(item) } });
+              }}
               style={[
                 styles.cell,
                 { width: itemSize, height: itemSize },

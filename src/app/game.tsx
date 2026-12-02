@@ -8,6 +8,7 @@ import Header, { useGoBack } from '../components/Header';
 import LevelCompleteModal from '../components/LevelCompleteModal';
 import { levelPuzzle, unlimitedPuzzle, type PlacedWord, type Puzzle } from '../game/generatePuzzle';
 import { levelIntro } from '../game/tiers';
+import { playSfx } from '../audio/sound';
 import { useProgress } from '../state/ProgressContext';
 import { colors } from '../theme';
 
@@ -36,7 +37,10 @@ export default function GameRoute() {
   // Show the "complete" popup shortly after the last word is found.
   useEffect(() => {
     if (!complete) return;
-    const t = setTimeout(() => setShowComplete(true), 600);
+    const t = setTimeout(() => {
+      setShowComplete(true);
+      playSfx('complete');
+    }, 600);
     return () => clearTimeout(t);
   }, [complete]);
 

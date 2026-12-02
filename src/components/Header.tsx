@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { playSfx } from '../audio/sound';
 import { colors } from '../theme';
 
 export function useGoBack() {
@@ -12,7 +13,14 @@ export default function Header({ title }: { title: string }) {
   const goBack = useGoBack();
   return (
     <View style={styles.row}>
-      <Pressable onPress={goBack} hitSlop={12} style={styles.side}>
+      <Pressable
+        onPress={() => {
+          playSfx('back');
+          goBack();
+        }}
+        hitSlop={12}
+        style={styles.side}
+      >
         <Text style={styles.back}>←</Text>
       </Pressable>
       <Text style={styles.title}>{title}</Text>

@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# licensed source audio pack (kept locally for importing)
+tools/ui_pack_source/

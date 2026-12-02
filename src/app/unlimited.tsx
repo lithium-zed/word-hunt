@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import Header from '../components/Header';
 import { useProgress } from '../state/ProgressContext';
 import { GRID_SIZES, TIERS } from '../game/tiers';
+import { playSfx } from '../audio/sound';
 import { colors } from '../theme';
 
 export default function UnlimitedScreen() {
@@ -22,9 +23,10 @@ export default function UnlimitedScreen() {
             <Pressable
               key={size}
               style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
-              onPress={() =>
-                router.push({ pathname: '/game', params: { mode: 'unlimited', size: String(size) } })
-              }
+              onPress={() => {
+                playSfx('tap');
+                router.push({ pathname: '/game', params: { mode: 'unlimited', size: String(size) } });
+              }}
             >
               <View>
                 <Text style={styles.size}>{size} × {size}</Text>
