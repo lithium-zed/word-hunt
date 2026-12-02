@@ -1,5 +1,5 @@
-import { Platform } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { Platform } from 'react-native';
 
 // All sounds are original synthesized files made by tools/generate_sounds.py.
 const SFX_SOURCES = {
@@ -51,11 +51,14 @@ const PRELOAD: SfxName[] = [
   'tick5',
   'tick6',
   'tick7',
-  'tick8',
-  'tick9',
   'tap',
   'confirm',
   'back',
+  'found0',
+  'found1',
+  'found2',
+  'found3',
+  'found4',
 ];
 
 const players = new Map<string, AudioPlayer>();
@@ -72,6 +75,20 @@ let duckTimer: ReturnType<typeof setTimeout> | null = null;
 const log = (...args: unknown[]) => console.warn('[sound]', ...args);
 let statusLogsLeft = __DEV__ ? 4 : 0; // dev only: print the state of the first few plays
 
+function evictIdlePlayer(excludeName: string): boolean {
+  for (const [name, player] of players) {
+    if (name === excludeName || player.playing) continue;
+    players.delete(name);
+    try {
+      player.remove();
+    } catch (e) {
+      log('could not release', name, e);
+    }
+    return true;
+  }
+  return false;
+}
+
 function statusOf(p: AudioPlayer) {
   return { isLoaded: p.isLoaded, playing: p.playing, volume: p.volume, muted: p.muted, duration: p.duration };
 }
@@ -87,15 +104,12 @@ function getPlayer(name: SfxName): AudioPlayer | null {
     const p = createAudioPlayer(SFX_SOURCES[name]);
     p.volume = SFX_VOLUME;
     players.set(name, p);
+    let evicted = true;
+    while (players.size > MAX_SFX_PLAYERS && evicted) {
+      evicted = evictIdlePlayer(name);
+    }
     if (players.size > MAX_SFX_PLAYERS) {
-      const oldestName = players.keys().next().value as string;
-      const oldest = players.get(oldestName);
-      players.delete(oldestName);
-      try {
-        oldest?.remove();
-      } catch (e) {
-        log('could not release', oldestName, e);
-      }
+      log('SFX player cap exceeded while all cached players are active');
     }
     return p;
   } catch (e) {
