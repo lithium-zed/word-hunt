@@ -80,12 +80,11 @@ function tryPlace(grid: string[][], word: string, dirs: [number, number][], rng:
 }
 
 export function generatePuzzle(
-  size: number,
+  tier: Tier,
   pack: WordPack,
   seed: number = Math.floor(Math.random() * 2 ** 31)
 ): Puzzle {
-  const tier = TIERS[size];
-  if (!tier) throw new Error(`No tier for grid size ${size}`);
+  const { size } = tier;
   const rng = mulberry32(seed);
   const dirs = directionsFor(tier);
 
@@ -110,7 +109,8 @@ export function generatePuzzle(
 // ---------- Campaign: fixed seed per level ----------
 export function levelPuzzle(level: number, packs: WordPack[] = WORD_PACKS): Puzzle {
   const pack = packs[(level - 1) % packs.length];
-  return generatePuzzle(sizeForLevel(level), pack, level * 7919);
+  const tier = TIERS[sizeForLevel(level)];
+  return generatePuzzle(tier, pack, level * 7919);
 }
 
 // ---------- Unlimited: random pack, avoids recent ones ----------
@@ -124,7 +124,9 @@ export function unlimitedPuzzle(
   const choices = packs.filter((p) => !avoid.includes(p.id));
   const pool = choices.length ? choices : packs;
   const pack = pool[Math.floor(Math.random() * pool.length)];
-  return generatePuzzle(size, pack);
+  const tier = TIERS[size];
+  if (!tier) throw new Error(`No tier for grid size ${size}`);
+  return generatePuzzle(tier, pack);
 }
 
 // ---------- Swipe helpers ----------

@@ -31,3 +31,16 @@ export function sizeForLevel(level: number): number {
   if (level <= 90) return 9;
   return 10;
 }
+
+const LEVEL_INTROS: Record<number, string> = {
+  1: 'Find words hidden horizontally and vertically.',
+  11: 'Diagonal words are now included.',
+  21: 'The grid grows to 7x7, with longer words to find.',
+  31: 'Words can now run backwards.',
+  61: 'The grid grows to 9x9.',
+  91: 'Take on the biggest grid yet: 10x10.',
+};
+
+export function levelIntro(level: number): string | null {
+  return LEVEL_INTROS[level] ?? null;
+}
