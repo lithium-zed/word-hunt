@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "word-hunt",
+    "name": "Word Hunt",
     "slug": "word-hunt",
     "version": "0.5.0",
     "orientation": "portrait",
@@ -19,7 +19,6 @@
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
@@ -29,7 +28,13 @@
     "web": {
       "bundler": "metro",
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/favicon.png",
+      "name": "Word Hunt",
+      "shortName": "Word Hunt",
+      "display": "standalone",
+      "orientation": "portrait",
+      "themeColor": "#208AEF",
+      "backgroundColor": "#208AEF"
     },
     "plugins": [
       "expo-router",
@@ -41,7 +46,12 @@
           "imageWidth": 76
         }
       ],
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false
+        }
+      ],
       "expo-status-bar",
       "expo-font",
       "expo-asset"
