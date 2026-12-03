@@ -3,9 +3,7 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-
 import { Monitor, Moon, Palette, Sun, Volume2, VolumeX, Zap } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useColorScheme } from 'nativewind';
-import { useIsFocused } from 'expo-router';
 import Button from '../components/Button';
-import { LoopingBackground } from '../components/DesignTextures';
 import Header from '../components/Header';
 import NdsText from '../components/NdsText';
 import { useProgress, type Settings } from '../state/ProgressContext';
@@ -30,14 +28,12 @@ function confirmReset(onYes: () => void) {
 
 export default function SettingsScreen() {
   const { settings, setSetting, setTheme, resetProgress } = useProgress();
-  const isFocused = useIsFocused();
   const { colorScheme } = useColorScheme();
   const [done, setDone] = useState(false);
   const isDark = colorScheme === 'dark';
 
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.screen}>
-      <LoopingBackground active={isFocused} opacity={isDark ? 0.06 : 0.18} />
       <Header title="SETTINGS" subtitle="TUNE THE GAME TO YOUR STYLE" />
       <ScrollView
         style={styles.scroll}

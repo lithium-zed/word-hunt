@@ -1,12 +1,11 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ChevronRight, Grid3X3, Sparkles } from 'lucide-react-native';
-import { useIsFocused, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useColorScheme } from 'nativewind';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GRID_SIZES, TIERS } from '../game/tiers';
 import { playSfx } from '../audio/sound';
-import { LoopingBackground } from '../components/DesignTextures';
 import Header from '../components/Header';
 import NdsText from '../components/NdsText';
 import { useProgress } from '../state/ProgressContext';
@@ -15,14 +14,12 @@ const ACCENTS = ['#e64c61', '#f2b52c', '#35bd79', '#31bdf2', '#7355c5', '#469bd8
 
 export default function UnlimitedScreen() {
   const router = useRouter();
-  const isFocused = useIsFocused();
   const { unlimitedSolved } = useProgress();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
 
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.screen}>
-      <LoopingBackground active={isFocused} opacity={isDark ? 0.06 : 0.18} />
       <Header title="UNLIMITED" subtitle="PICK A GRID AND PLAY YOUR WAY" />
       <View className="flex-row items-center" style={styles.note}>
         <Sparkles size={16} color={isDark ? '#6dd4ff' : '#006699'} />

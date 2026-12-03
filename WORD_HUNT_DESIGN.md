@@ -316,3 +316,6 @@ validation; rerun them after later code changes.
 - The current [README.md](./README.md) is intentionally brief and still
   mentions an older `src/components/GameScreen.tsx` location. The active
   gameplay route is [src/app/game.tsx](./src/app/game.tsx).
+- Update this guide in the same iteration as every future implementation or
+  design change. Keep the affected file references, project behavior, work
+  history, and verification notes current.

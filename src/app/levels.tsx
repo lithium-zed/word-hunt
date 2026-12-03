@@ -2,10 +2,9 @@ import React, { useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { BarChart3, Check, LockKeyhole } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useIsFocused, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useColorScheme } from 'nativewind';
 import Header from '../components/Header';
-import { LoopingBackground } from '../components/DesignTextures';
 import NdsText from '../components/NdsText';
 import { useProgress } from '../state/ProgressContext';
 import { sizeForLevel } from '../game/tiers';
@@ -16,7 +15,6 @@ const GAP = 8;
 
 export default function LevelsScreen() {
   const router = useRouter();
-  const isFocused = useIsFocused();
   const { width } = useWindowDimensions();
   const { highestLevel } = useProgress();
   const { colorScheme } = useColorScheme();
@@ -31,7 +29,6 @@ export default function LevelsScreen() {
 
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.screen}>
-      <LoopingBackground active={isFocused} opacity={isDark ? 0.06 : 0.18} />
       <Header title="LEVEL SELECT" subtitle="CAMPAIGN MAP" />
       <View style={[styles.progressPanel, isDark && styles.progressPanelDark]}>
         <View className="flex-row items-center justify-between">

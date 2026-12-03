@@ -3,13 +3,12 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Lightbulb } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import GameBoard from '../components/GameBoard';
 import WordList from '../components/WordList';
 import Header, { useGoBack } from '../components/Header';
 import LevelCompleteModal from '../components/LevelCompleteModal';
 import NdsText from '../components/NdsText';
-import { LoopingBackground } from '../components/DesignTextures';
 import { levelPuzzle, unlimitedPuzzle, type PlacedWord, type Puzzle } from '../game/generatePuzzle';
 import { levelIntro } from '../game/tiers';
 import { playSfx } from '../audio/sound';
@@ -17,7 +16,6 @@ import { useProgress } from '../state/ProgressContext';
 
 export default function GameRoute() {
   const params = useLocalSearchParams<{ mode?: string; level?: string; size?: string }>();
-  const isFocused = useIsFocused();
   const router = useRouter();
   const goBack = useGoBack();
   const { width, height } = useWindowDimensions();
@@ -88,7 +86,6 @@ export default function GameRoute() {
 
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.screen}>
-      <LoopingBackground active={isFocused} opacity={isDark ? 0.06 : 0.18} />
       <Header title={title} subtitle={subtitle} onBack={goBack} onRestart={restartPuzzle} />
       <View style={styles.content}>
         <View className="flex-row items-center justify-between" style={styles.statusRow}>

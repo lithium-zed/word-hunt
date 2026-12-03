@@ -110,6 +110,7 @@ function AppShell() {
             <StatusStripArtwork />
           </View>
           <View style={styles.routeFrame}>
+            <LoopingBackground opacity={isDark ? 0.06 : 0.18} />
             {showSplash ? (
               <SplashScreen reducedMotion={Boolean(reducedMotion)} isDark={isDark} />
             ) : (
@@ -117,7 +118,7 @@ function AppShell() {
                 screenOptions={{
                   headerShown: false,
                   headerBackVisible: false,
-                  contentStyle: { backgroundColor: isDark ? '#171a1d' : '#f7f7f7' },
+                  contentStyle: { backgroundColor: 'transparent' },
                   animation: 'slide_from_right',
                   animationDuration: 260,
                 }}

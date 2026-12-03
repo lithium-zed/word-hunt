@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn, useReducedMotion } from 'react-native-reanimated';
-import { useIsFocused, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import {
   ChevronRight,
   Gamepad2,
@@ -11,7 +11,6 @@ import {
   Zap,
 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LoopingBackground } from '../components/DesignTextures';
 import NdsText from '../components/NdsText';
 import WordHuntLogo from '../components/WordHuntLogo';
 import { useProgress } from '../state/ProgressContext';
@@ -21,7 +20,6 @@ import { useColorScheme } from 'nativewind';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const isFocused = useIsFocused();
   const { highestLevel } = useProgress();
   const { colorScheme } = useColorScheme();
   const reducedMotion = useReducedMotion();
@@ -35,7 +33,6 @@ export default function HomeScreen() {
       className="flex-1 bg-transparent"
       style={styles.safeArea}
     >
-      <LoopingBackground active={isFocused} opacity={isDark ? 0.06 : 0.18} />
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}

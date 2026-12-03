@@ -48,8 +48,8 @@ logic, audio, haptics, and completion flow.
   now use solid colors without the texture.
 - [x] `public/textures/looping-background-texture.svg` — repeated ambient
   screen texture, wrapped in an SVG `Pattern` with a seamless 22-second
-  diagonal loop; motion pauses for reduced-motion preferences and unfocused
-  routes.
+  diagonal loop. A single app-shell instance continues across route changes
+  and pauses for reduced-motion preferences.
 - [x] `public/textures/menu-tile-texture.svg` — retained as a source asset, but
   intentionally not rendered after visual review to keep tile surfaces clean.
 - [x] `public/word-hunt-logo.svg` — logo reproduced with React Native SVG
