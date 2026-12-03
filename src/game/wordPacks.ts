@@ -92,3 +92,80 @@ export const WORD_PACKS: WordPack[] = [
     ],
   },
 ];
+
+// Keep the original campaign pack order stable; additions are for Unlimited and Daily only.
+export const NEW_WORD_PACKS: WordPack[] = [
+  {
+    id: 'ocean',
+    name: 'Ocean',
+    words: [
+      'BAY', 'EEL', 'COD', 'FIN', 'KELP', 'WAVE', 'TIDE', 'REEF', 'GULF', 'SURF',
+      'CRAB', 'CLAM', 'OYSTER', 'CORAL', 'SHARK', 'WHALE', 'SQUID', 'OCEAN', 'SHORE',
+      'COAST', 'SHELL', 'DIVER', 'BUOY', 'DOCK', 'BOAT', 'SHIP', 'YACHT', 'RAFT',
+      'CANOE', 'KAYAK', 'ANCHOR', 'HARBOR', 'LAGOON', 'ATOLL', 'ISLAND', 'TRENCH',
+      'CURRENT', 'OCTOPUS', 'DOLPHIN', 'MARLIN', 'SEAHORSE', 'SEAGULL', 'SEAFOOD',
+      'TIDAL', 'TURTLE', 'SEAL', 'SEAFARERS', 'WATERSPOUT',
+    ],
+  },
+  {
+    id: 'music',
+    name: 'Music',
+    words: [
+      'AMP', 'BEAT', 'SONG', 'NOTE', 'TUNE', 'HARP', 'LUTE', 'OBOE', 'HORN', 'DRUM',
+      'BASS', 'CHORD', 'SCALE', 'TEMPO', 'VOICE', 'LYRIC', 'VOCAL', 'CHOIR', 'OPERA',
+      'PIANO', 'ORGAN', 'CELLO', 'VIOLA', 'BANJO', 'GUITAR', 'SAX', 'TRUMPET',
+      'TROMBONE', 'CLARINET', 'UKULELE', 'MANDOLIN', 'MELODY', 'HARMONY', 'RHYTHM',
+      'SONATA', 'CONCERT', 'STUDIO', 'RECORD', 'ALBUM', 'TRACK', 'MIXER', 'SPEAKER',
+      'HEADSET', 'SYMPHONY', 'AUDIENCE', 'FESTIVAL', 'ORCHESTRA',
+      'COMPOSER', 'CONDUCTOR', 'KEYBOARD', 'RECITAL', 'SOLOIST', 'ENCORE',
+      'CRESCENDO', 'ACOUSTIC', 'ELECTRIC', 'MUSICAL', 'TREBLE',
+      'OCTAVE', 'PITCH',
+    ],
+  },
+  {
+    id: 'travel',
+    name: 'Travel',
+    words: [
+      'MAP', 'BUS', 'CAR', 'RAIL', 'ROAD', 'PATH', 'TOUR', 'TRIP', 'VISA', 'TAXI',
+      'BOAT', 'FERRY', 'TRAIN', 'PLANE', 'HOTEL', 'MOTEL', 'LODGE', 'SUITE', 'TENT',
+      'CAMP', 'HIKE', 'CABIN', 'BAG', 'CASE', 'PACK', 'GEAR', 'GATE', 'QUEUE',
+      'LUGGAGE', 'PASSPORT', 'CHECKIN', 'BOARDING', 'ARRIVE', 'ARRIVAL', 'DEPARTURE',
+      'TERMINAL', 'AIRPORT', 'STATION', 'TUNNEL', 'HIGHWAY', 'CROSSING', 'JOURNEY',
+      'CRUISE', 'EXPLORE', 'EXCURSION', 'VACATION', 'HOLIDAY', 'WEEKEND', 'GUIDE',
+      'ROUTE', 'ESCAPE', 'NOMAD', 'SCENIC', 'RESORT', 'VAN', 'ROVER',
+    ],
+  },
+  {
+    id: 'science',
+    name: 'Science',
+    words: [
+      'DNA', 'RNA', 'GAS', 'ATOM', 'CELL', 'MATH', 'DATA', 'TEST', 'ROCK', 'LASER',
+      'RADAR', 'COMET', 'FORCE', 'GRAVITY', 'ENERGY', 'NERVE', 'BRAIN', 'NEURON',
+      'QUARK', 'PLANT', 'METAL', 'ACID', 'BASE', 'PHASE', 'LIGHT', 'SOUND', 'WAVE',
+      'MASS', 'HEAT', 'SCALE', 'MODEL', 'MICROBE', 'MOLECULE', 'ELEMENT', 'REACTION',
+      'CHEMISTRY', 'BIOLOGY', 'PHYSICS', 'GEOLOGY', 'BOTANY', 'ECOLOGY', 'GENETICS',
+      'NEUTRON', 'PROTON', 'ELECTRON', 'PARTICLE', 'SPECTRUM', 'MAGNET', 'ORBIT',
+      'TELESCOPE', 'LABORATORY', 'EXPERIMENT', 'SCIENTIST', 'EQUATION', 'FRACTION',
+      'CALCULUS', 'FORMULA', 'SPECIMEN', 'RESEARCH', 'MEASURING', 'OBSERVER',
+      'ANALYSIS', 'HYPOTHESIS',
+    ],
+  },
+  {
+    id: 'mythology',
+    name: 'Mythology',
+    words: [
+      'ZEUS', 'HERA', 'ARES', 'HADES', 'ODIN', 'LOKI', 'THOR', 'FREYA',
+      'BALDER', 'HEIMDALL', 'FRIGG', 'HEL', 'BRAGI', 'APOLLO', 'ATHENA', 'HERMES',
+      'ARTEMIS', 'HEPHAESTUS', 'DEMETER', 'DIONYSUS', 'PERSEPHONE', 'POSEIDON',
+      'HESTIA', 'EROS', 'NYMPH', 'TITAN', 'ORACLE', 'MEDUSA', 'PERSEUS', 'PEGASUS',
+      'CERBERUS', 'MINOTAUR', 'CENTAUR', 'CYCLOPS', 'CHIMERA', 'GORGON', 'FURIES',
+      'HYDRA', 'SPHINX', 'SIREN', 'MUSE', 'SATYR', 'FAUN', 'VESTA', 'JANUS', 'JUNO',
+      'MARS', 'VENUS', 'CUPID', 'JUPITER', 'NEPTUNE', 'PLUTO', 'MERCURY', 'FABLE',
+      'LEGEND', 'DRAGON', 'PHOENIX', 'GIANT', 'SAGA', 'RUNE', 'GODS', 'DEITY',
+      'TEMPLE', 'SHRINE', 'RELIC',
+    ],
+  },
+];
+
+export const ALL_WORD_PACKS: WordPack[] = [...WORD_PACKS, ...NEW_WORD_PACKS];
+export const UNLIMITED_WORD_PACKS = ALL_WORD_PACKS;

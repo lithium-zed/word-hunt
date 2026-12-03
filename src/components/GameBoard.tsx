@@ -1,13 +1,31 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { useDerivedValue, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import {
+  cancelAnimation,
+  useDerivedValue,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { BlurMask, Canvas, Path, RoundedRect, Skia, Text as SkiaText, useFont } from '@shopify/react-native-skia';
+import {
+  Canvas,
+  Circle,
+  Path,
+  RoundedRect,
+  Skia,
+  Text as SkiaText,
+  useFont,
+  type SkFont,
+} from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
-import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
+import { useColorScheme } from 'nativewind';
 import { playFound, playSfx, playTick } from '../audio/sound';
 import { matchSelection, type PlacedWord, type Puzzle } from '../game/generatePuzzle';
+import { cellSizeForBoard } from '../game/boardLayout';
 import { colors } from '../theme';
 
 interface Props {
@@ -15,11 +33,22 @@ interface Props {
   boardSize: number; // width = height in px
   found: PlacedWord[]; // controlled by parent
   onWordFound: (word: PlacedWord) => void;
+  onBoardTouch?: () => void;
+  onSelectionRelease?: () => void;
+  hintedWord?: PlacedWord | null;
+  revealedWord?: PlacedWord | null;
+  missShortSelections?: boolean;
   hapticsEnabled?: boolean;
 }
 
-const FOUND_COLORS = ['#FF6B6B', '#4DABF7', '#51CF66', '#FFD43B', '#CC5DE8', '#FF922B', '#20C997', '#F06595'];
-const TRAIL_COLOR = '#4DABF7';
+const FOUND_COLORS = [
+  colors.markerPink,
+  colors.markerGold,
+  colors.markerViolet,
+  colors.markerGreen,
+  colors.markerOrange,
+  colors.markerBlue,
+];
 
 // Runs on the UI thread: snaps the finger position to the nearest of 8 directions.
 function snapEnd(ar: number, ac: number, x: number, y: number, cell: number, size: number) {
@@ -41,44 +70,78 @@ function snapEnd(ar: number, ac: number, x: number, y: number, cell: number, siz
   return { r: ar + sr * steps, c: ac + sc * steps };
 }
 
-// A found word's highlight: the bar sweeps in and pops with a spring.
-function FoundHighlight({ word, color, cell }: { word: PlacedWord; color: string; cell: number }) {
-  const pop = useSharedValue(0);
-  const sweep = useSharedValue(0);
-
-  useEffect(() => {
-    sweep.value = withTiming(1, { duration: 180 });
-    pop.value = withSpring(1, { damping: 9, stiffness: 220, mass: 0.7 });
-  }, [pop, sweep]);
-
-  const path = useMemo(() => {
-    const p = Skia.PathBuilder.Make();
-    p.moveTo((word.start.c + 0.5) * cell, (word.start.r + 0.5) * cell);
-    p.lineTo((word.end.c + 0.5) * cell + 0.01, (word.end.r + 0.5) * cell);
-    return p.detach();
-  }, [word, cell]);
-
-  const strokeWidth = useDerivedValue(() => cell * 0.78 * pop.value);
-  const opacity = useDerivedValue(() => 0.6 * Math.min(1, pop.value * 1.6));
+function LetterCell({
+  letter,
+  row,
+  column,
+  cell,
+  font,
+  color,
+  startR,
+  startC,
+  endR,
+  endC,
+  selectionOpacity,
+}: {
+  letter: string;
+  row: number;
+  column: number;
+  cell: number;
+  font: SkFont;
+  color: string;
+  startR: SharedValue<number>;
+  startC: SharedValue<number>;
+  endR: SharedValue<number>;
+  endC: SharedValue<number>;
+  selectionOpacity: SharedValue<number>;
+}) {
+  const bounds = font.measureText(letter);
+  const x = (column + 0.5) * cell - bounds.x - bounds.width / 2;
+  const y = (row + 0.5) * cell - bounds.y - bounds.height / 2;
+  const selected = useDerivedValue(() => {
+    if (selectionOpacity.value === 0) return 0;
+    const rowDelta = endR.value - startR.value;
+    const columnDelta = endC.value - startC.value;
+    const steps = Math.max(Math.abs(rowDelta), Math.abs(columnDelta));
+    const rowStep = Math.sign(rowDelta);
+    const columnStep = Math.sign(columnDelta);
+    const rowOffset = row - startR.value;
+    const columnOffset = column - startC.value;
+    const index = Math.max(Math.abs(rowOffset), Math.abs(columnOffset));
+    return index <= steps &&
+      startR.value + rowStep * index === row &&
+      startC.value + columnStep * index === column
+      ? selectionOpacity.value
+      : 0;
+  });
+  const baseOpacity = useDerivedValue(() => 1 - selected.value);
 
   return (
-    <Path
-      path={path}
-      style="stroke"
-      strokeWidth={strokeWidth}
-      strokeCap="round"
-      color={color}
-      opacity={opacity}
-      start={0}
-      end={sweep}
-    />
+    <>
+      <SkiaText x={x} y={y} text={letter} font={font} color={color} opacity={baseOpacity} />
+      <SkiaText x={x} y={y} text={letter} font={font} color="#ffffff" opacity={selected} />
+    </>
   );
 }
 
-export default function GameBoard({ puzzle, boardSize, found, onWordFound, hapticsEnabled = true }: Props) {
+export default function GameBoard({
+  puzzle,
+  boardSize,
+  found,
+  onWordFound,
+  onBoardTouch,
+  onSelectionRelease,
+  hintedWord,
+  revealedWord,
+  missShortSelections = false,
+  hapticsEnabled = true,
+}: Props) {
   const { size, grid } = puzzle;
-  const cell = boardSize / size;
-  const font = useFont(Nunito_800ExtraBold, cell * 0.5);
+  const cell = cellSizeForBoard(boardSize, size);
+  const font = useFont(require('../../assets/fonts/NDS12.ttf'), cell * 0.58);
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === 'dark';
+  const reducedMotion = useReducedMotion();
 
   // Selection lives in shared values: dragging never re-renders React.
   const startR = useSharedValue(0);
@@ -86,23 +149,51 @@ export default function GameBoard({ puzzle, boardSize, found, onWordFound, hapti
   const endR = useSharedValue(0);
   const endC = useSharedValue(0);
   const trailOpacity = useSharedValue(0);
+  const hintPulse = useSharedValue(0);
 
   const tick = useCallback((length: number) => {
     playTick(length);
     if (hapticsEnabled) void Haptics.selectionAsync();
   }, [hapticsEnabled]);
+  const notifyBoardTouch = useCallback(() => onBoardTouch?.(), [onBoardTouch]);
+  const notifySelectionRelease = useCallback(() => onSelectionRelease?.(), [onSelectionRelease]);
+
+  const markWordFound = useCallback((word: PlacedWord) => {
+    if (found.some((item) => item.word === word.word)) return;
+    playFound(found.length);
+    if (hapticsEnabled) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    onWordFound(word);
+  }, [found, hapticsEnabled, onWordFound]);
+
+  useEffect(() => {
+    if (revealedWord && !found.some((item) => item.word === revealedWord.word)) {
+      markWordFound(revealedWord);
+    }
+  }, [found, markWordFound, revealedWord]);
+
+  useEffect(() => {
+    cancelAnimation(hintPulse);
+    if (!hintedWord) {
+      hintPulse.value = 0;
+      return;
+    }
+    if (reducedMotion) {
+      hintPulse.value = 0.5;
+      return;
+    }
+    hintPulse.value = withRepeat(withTiming(1, { duration: 700 }), -1, true);
+    return () => cancelAnimation(hintPulse);
+  }, [hintedWord, hintPulse, reducedMotion]);
 
   const finish = useCallback((r0: number, c0: number, r1: number, c1: number) => {
     const match = matchSelection(puzzle, { r: r0, c: c0 }, { r: r1, c: c1 });
     const length = Math.max(Math.abs(r1 - r0), Math.abs(c1 - c0)) + 1;
-    if (match && !found.some((f) => f.word === match.word)) {
-      playFound(found.length);
-      if (hapticsEnabled) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      onWordFound(match);
-    } else if (!match && length >= 3) {
+    if (match && !found.some((word) => word.word === match.word)) {
+      markWordFound(match);
+    } else if (!match && (length >= 3 || missShortSelections)) {
       playSfx('miss');
     }
-  }, [puzzle, found, hapticsEnabled, onWordFound]);
+  }, [found, missShortSelections, puzzle, markWordFound]);
 
   // Gesture callbacks update shared values after render on the UI thread.
   /* eslint-disable react-hooks/immutability */
@@ -118,6 +209,7 @@ export default function GameBoard({ puzzle, boardSize, found, onWordFound, hapti
           endR.value = r;
           endC.value = c;
           trailOpacity.value = withTiming(1, { duration: 60 });
+          scheduleOnRN(notifyBoardTouch);
           scheduleOnRN(tick, 1);
         })
         .onUpdate((e) => {
@@ -131,62 +223,168 @@ export default function GameBoard({ puzzle, boardSize, found, onWordFound, hapti
         })
         .onFinalize(() => {
           scheduleOnRN(finish, startR.value, startC.value, endR.value, endC.value);
+          scheduleOnRN(notifySelectionRelease);
           trailOpacity.value = withTiming(0, { duration: 220 });
         }),
-    [cell, size, startR, startC, endR, endC, trailOpacity, tick, finish]
+    [
+      cell,
+      size,
+      startR,
+      startC,
+      endR,
+      endC,
+      trailOpacity,
+      tick,
+      finish,
+      notifyBoardTouch,
+      notifySelectionRelease,
+    ]
   );
   /* eslint-enable react-hooks/immutability */
 
-  // The selection bar, rebuilt on the UI thread every frame.
-  const trailPath = useDerivedValue(() => {
+  const selectionPath = useDerivedValue(() => {
     const p = Skia.PathBuilder.Make();
-    p.moveTo((startC.value + 0.5) * cell, (startR.value + 0.5) * cell);
-    p.lineTo((endC.value + 0.5) * cell + 0.01, (endR.value + 0.5) * cell);
+    if (trailOpacity.value === 0) return p.detach();
+    const rowDelta = endR.value - startR.value;
+    const columnDelta = endC.value - startC.value;
+    const steps = Math.max(Math.abs(rowDelta), Math.abs(columnDelta));
+    const rowStep = Math.sign(rowDelta);
+    const columnStep = Math.sign(columnDelta);
+    for (let index = 0; index <= steps; index++) {
+      const x = (startC.value + columnStep * index) * cell;
+      const y = (startR.value + rowStep * index) * cell;
+      const inset = 1.5;
+      p.moveTo(x + inset, y + inset);
+      p.lineTo(x + cell - inset, y + inset);
+      p.lineTo(x + cell - inset, y + cell - inset);
+      p.lineTo(x + inset, y + cell - inset);
+      p.close();
+    }
     return p.detach();
   });
-  const glowOpacity = useDerivedValue(() => trailOpacity.value * 0.55);
-  const coreOpacity = useDerivedValue(() => trailOpacity.value * 0.7);
+  const hintRadius = useDerivedValue(() => cell * (0.3 + hintPulse.value * 0.1));
+  const hintOpacity = useDerivedValue(() => 0.3 + (1 - hintPulse.value) * 0.7);
+  const gridLines = useMemo(() => {
+    const path = Skia.PathBuilder.Make();
+    for (let index = 1; index < size; index++) {
+      const position = index * cell;
+      path.moveTo(position, 0);
+      path.lineTo(position, boardSize);
+      path.moveTo(0, position);
+      path.lineTo(boardSize, position);
+    }
+    return path.detach();
+  }, [size, cell, boardSize]);
 
-  // Letters never change during a puzzle, so build them once.
+  const foundCellColors = useMemo(() => {
+    const cellColors = new Map<number, string>();
+    found.forEach((word, wordIndex) => {
+      const rowStep = Math.sign(word.end.r - word.start.r);
+      const columnStep = Math.sign(word.end.c - word.start.c);
+      const steps = Math.max(
+        Math.abs(word.end.r - word.start.r),
+        Math.abs(word.end.c - word.start.c)
+      );
+      for (let step = 0; step <= steps; step++) {
+        const row = word.start.r + rowStep * step;
+        const column = word.start.c + columnStep * step;
+        cellColors.set(row * size + column, FOUND_COLORS[wordIndex % FOUND_COLORS.length]);
+      }
+    });
+    return cellColors;
+  }, [found, size]);
+
   const letters = useMemo(() => {
     if (!font) return null;
-    const fontSize = cell * 0.5;
     const out: React.ReactElement[] = [];
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
-        const ch = grid[r][c];
-        const w = font.measureText(ch).width;
+        const index = r * size + c;
         out.push(
-          <SkiaText
+          <LetterCell
             key={`${r}-${c}`}
-            x={(c + 0.5) * cell - w / 2}
-            y={(r + 0.5) * cell + fontSize * 0.35}
-            text={ch}
+            letter={grid[r][c]}
+            row={r}
+            column={c}
+            cell={cell}
             font={font}
-            color={colors.text}
+            color={foundCellColors.has(index) ? '#ffffff' : isDark ? colors.boardTextDark : colors.boardText}
+            startR={startR}
+            startC={startC}
+            endR={endR}
+            endC={endC}
+            selectionOpacity={trailOpacity}
           />
         );
       }
     }
     return out;
-  }, [font, grid, cell, size]);
+  }, [font, grid, cell, size, foundCellColors, isDark, startR, startC, endR, endC, trailOpacity]);
 
   return (
     <GestureDetector gesture={pan}>
-      <View style={{ width: boardSize, height: boardSize }} collapsable={false}>
+      <View
+        style={{ width: boardSize, height: boardSize }}
+        collapsable={false}
+        accessibilityLabel={`${size} by ${size} letter grid`}
+      >
         <Canvas style={{ width: boardSize, height: boardSize }}>
-          <RoundedRect x={0} y={0} width={boardSize} height={boardSize} r={16} color={colors.panel} />
+          <RoundedRect
+            x={0}
+            y={0}
+            width={boardSize}
+            height={boardSize}
+            r={2}
+            color={isDark ? colors.boardDark : colors.board}
+          />
+          <Path
+            path={gridLines}
+            style="stroke"
+            strokeWidth={Math.max(1, boardSize / 340)}
+            color={isDark ? colors.boardGridDark : colors.boardGrid}
+          />
 
-          {found.map((f, i) => (
-            <FoundHighlight key={f.word} word={f} cell={cell} color={FOUND_COLORS[i % FOUND_COLORS.length]} />
-          ))}
+          {[...foundCellColors].map(([index, color]) => {
+            const row = Math.floor(index / size);
+            const column = index % size;
+            return (
+              <RoundedRect
+                key={index}
+                x={column * cell + 1.5}
+                y={row * cell + 1.5}
+                width={cell - 3}
+                height={cell - 3}
+                r={1}
+                color={color}
+              />
+            );
+          })}
 
-          <Path path={trailPath} style="stroke" strokeWidth={cell * 0.9} strokeCap="round" color={TRAIL_COLOR} opacity={glowOpacity}>
-            <BlurMask blur={8} style="normal" />
-          </Path>
-          <Path path={trailPath} style="stroke" strokeWidth={cell * 0.74} strokeCap="round" color={TRAIL_COLOR} opacity={coreOpacity} />
+          {hintedWord ? (
+            <Circle
+              cx={(hintedWord.start.c + 0.5) * cell}
+              cy={(hintedWord.start.r + 0.5) * cell}
+              r={hintRadius}
+              color={colors.accent}
+              style="stroke"
+              strokeWidth={Math.max(2, cell * 0.05)}
+              opacity={hintOpacity}
+            />
+          ) : null}
+
+          <Path path={selectionPath} color="#31bdf2" opacity={trailOpacity} />
 
           {letters}
+          <RoundedRect
+            x={1.5}
+            y={1.5}
+            width={boardSize - 3}
+            height={boardSize - 3}
+            r={2}
+            style="stroke"
+            strokeWidth={3}
+            color={isDark ? '#858585' : '#4a4a4a'}
+          />
         </Canvas>
       </View>
     </GestureDetector>

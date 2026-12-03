@@ -3,6 +3,32 @@
 // reverseChance = chance (0–1) that a word is placed backwards (NOIL for LION).
 export type Dir = 'H' | 'V' | 'D' | 'A';
 
+export const SECONDS_PER_WORD_BY_SIZE: Record<number, number> = {
+  5: 10,
+  6: 10,
+  7: 14,
+  8: 14,
+  9: 18,
+  10: 18,
+};
+
+export const DAILY_SECONDS_PER_WORD = 25;
+
+export const DAILY_CONFIG = {
+  size: 12,
+  wordCount: [11, 13] as const,
+  minLen: 3,
+  maxLen: 10,
+  shortLen: [3, 5] as const,
+  middleLen: [6, 8] as const,
+  longLen: [9, 10] as const,
+  minShortWords: 3,
+  minLongWords: 2,
+  dirs: ['H', 'V', 'D', 'A'] as Dir[],
+  reverseChance: 0.5,
+  generationAttempts: 200,
+};
+
 export interface Tier {
   size: number;
   wordCount: [min: number, max: number];
