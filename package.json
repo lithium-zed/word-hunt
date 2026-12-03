@@ -54,6 +54,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test:scoring": "node scripts/test-scoring.cjs",
+    "test:word-packs": "node scripts/test-word-packs.cjs",
     "postinstall": "npx setup-skia-web public"
   },
   "private": true

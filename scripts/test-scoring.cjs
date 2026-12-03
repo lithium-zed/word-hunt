@@ -56,6 +56,7 @@ try {
   const { countOccurrences, findPackWordsInGrid } = require(path.join(output, 'dailyValidation.js'));
   const { boardSizeForViewport, cellSizeForBoard } = require(path.join(output, 'boardLayout.js'));
   const { GRID_SIZES } = require(path.join(output, 'tiers.js'));
+  const { NEW_WORD_PACKS } = require(path.join(output, 'wordPacks.js'));
 
   for (const [size, secondsPerWord] of [[5, 10], [6, 10], [7, 14], [8, 14], [9, 18], [10, 18]]) {
     assert.equal(calculateParSeconds(4, size), 4 * secondsPerWord);
@@ -117,6 +118,7 @@ try {
   let previousTheme = null;
   let reversedWords = 0;
   let placedWords = 0;
+  const seenDailyPackIds = new Set();
   for (let day = 0; day < 365; day++) {
     const date = new Date(Date.UTC(2025, 0, 1 + day));
     const dateKey = date.toISOString().slice(0, 10);
@@ -125,6 +127,7 @@ try {
     slowestMs = Math.max(slowestMs, performance.now() - started);
     const pack = DAILY_PACKS.find((item) => item.id === puzzle.packId);
     assert.ok(pack, `daily pack exists for ${dateKey}`);
+    seenDailyPackIds.add(pack.id);
     assert.equal(puzzle.size, 12);
     assert.ok(puzzle.words.length >= 11 && puzzle.words.length <= 13);
     assert.equal(puzzle.theme, dailyThemeForDate(dateKey));
@@ -154,6 +157,9 @@ try {
   }
   const reverseRatio = reversedWords / placedWords;
   assert.ok(reverseRatio > 0.4 && reverseRatio < 0.6);
+  for (const pack of NEW_WORD_PACKS) {
+    assert.ok(seenDailyPackIds.has(pack.id), `Daily rotation includes ${pack.name}`);
+  }
   console.log(
     `Daily generation passed for 365 dates; slowest ${slowestMs.toFixed(2)}ms; ` +
       `reversed ${Math.round(reverseRatio * 100)}%`

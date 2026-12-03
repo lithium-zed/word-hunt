@@ -72,7 +72,10 @@ actions.
 - [src/game/hints.ts](./src/game/hints.ts) contains pure hint selection,
   affordability, charge spending, and capped charge-earning rules.
 - [src/game/wordPacks.ts](./src/game/wordPacks.ts) contains themed vocabulary
-  packs, including animals, food, space, nature, sports, and home.
+  packs, including animals, food, space, nature, sports, home, ocean, music,
+  travel, science, and mythology. The original `WORD_PACKS` array remains the
+  campaign rotation; `ALL_WORD_PACKS` adds the new packs for Daily, and
+  `UNLIMITED_WORD_PACKS` adds them for Unlimited.
 - [src/game/generatePuzzle.ts](./src/game/generatePuzzle.ts) builds grids,
   selects and places words, fills unused cells, and exposes the matching
   helpers used by the board. Campaign levels use deterministic seeds;
@@ -329,6 +332,7 @@ npx expo start --web
 npx expo lint
 npx tsc --noEmit
 npm run test:scoring
+npm run test:word-packs
 ```
 
 For static platform exports:
@@ -338,12 +342,13 @@ npx expo export --platform web
 npx expo export --platform android
 ```
 
-The latest Daily Challenge checks include `npx expo lint`, `npx tsc --noEmit`,
-and `npm run test:scoring`. The pure-logic test generates 365 consecutive
-Daily puzzles; the latest recorded slowest generation was 31.77 ms, with no
-word packs excluded from rotation. Browser review covered the Daily Home entry
-and 12×12 gameplay in Light and Dark themes. Web and Android exports passed
-during earlier project validation; rerun them after later code changes.
+The pure-logic suite generates 365 consecutive Daily puzzles; the latest
+scoring-test run measured a slowest generation of 16.30 ms. The word-pack
+suite passed maximum 5×5 and 10×10 word counts across 200 seeds per new pack
+and covered 365 Daily dates, with a slowest Daily generation of 20.72 ms. Its
+strict all-pack validation reports legacy substring pairs in the original
+packs; those words remain unchanged to preserve campaign generation. Web and
+Android static exports passed after the new packs were added.
 
 ## Notes for future contributors
 

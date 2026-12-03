@@ -1,5 +1,5 @@
 import { TIERS, tierForLevel, type Dir, type Tier } from './tiers';
-import { WORD_PACKS, type WordPack } from './wordPacks';
+import { UNLIMITED_WORD_PACKS, WORD_PACKS, type WordPack } from './wordPacks';
 
 export interface Cell { r: number; c: number }
 export interface PlacedWord { word: string; start: Cell; end: Cell }
@@ -226,7 +226,7 @@ export function levelPuzzle(level: number, packs: WordPack[] = WORD_PACKS): Puzz
 export function unlimitedPuzzle(
   size: number,
   recentPackIds: string[] = [],
-  packs: WordPack[] = WORD_PACKS
+  packs: WordPack[] = UNLIMITED_WORD_PACKS
 ): Puzzle {
   const avoid = recentPackIds.slice(-Math.min(2, packs.length - 1));
   const choices = packs.filter((p) => !avoid.includes(p.id));

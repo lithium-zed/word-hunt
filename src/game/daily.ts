@@ -1,6 +1,6 @@
 import { mulberry32, type Puzzle, type PlacedWord } from './generatePuzzle';
 import { DAILY_CONFIG, type Dir } from './tiers';
-import { WORD_PACKS, type WordPack } from './wordPacks';
+import { ALL_WORD_PACKS, type WordPack } from './wordPacks';
 import { isValidDailyGrid } from './dailyValidation';
 
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -28,8 +28,8 @@ export interface DailyStreakState {
   lastDailyCompletedKey: string | null;
 }
 
-export const DAILY_PACKS = WORD_PACKS.filter((pack) => pack.words.length >= 40);
-export const EXCLUDED_DAILY_PACKS = WORD_PACKS.filter((pack) => pack.words.length < 40);
+export const DAILY_PACKS = ALL_WORD_PACKS.filter((pack) => pack.words.length >= 40);
+export const EXCLUDED_DAILY_PACKS = ALL_WORD_PACKS.filter((pack) => pack.words.length < 40);
 
 function daysFromCivil(year: number, month: number, day: number): number {
   const adjustedYear = year - (month <= 2 ? 1 : 0);
