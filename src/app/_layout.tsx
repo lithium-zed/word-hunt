@@ -10,7 +10,11 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import SoundProvider from '../audio/SoundProvider';
 import { ProgressProvider, useProgress } from '../state/ProgressContext';
-import { LoopingBackground, StatusStripArtwork } from '../components/DesignTextures';
+import {
+  LoopingBackground,
+  LoopingBackgroundProvider,
+  StatusStripArtwork,
+} from '../components/DesignTextures';
 import NdsText from '../components/NdsText';
 import WordHuntLogo from '../components/WordHuntLogo';
 
@@ -110,7 +114,6 @@ function AppShell() {
             <StatusStripArtwork />
           </View>
           <View style={styles.routeFrame}>
-            <LoopingBackground opacity={isDark ? 0.06 : 0.18} />
             {showSplash ? (
               <SplashScreen reducedMotion={Boolean(reducedMotion)} isDark={isDark} />
             ) : (
@@ -118,7 +121,7 @@ function AppShell() {
                 screenOptions={{
                   headerShown: false,
                   headerBackVisible: false,
-                  contentStyle: { backgroundColor: 'transparent' },
+                  contentStyle: { backgroundColor: isDark ? '#171a1d' : '#f7f7f7' },
                   animation: 'slide_from_right',
                   animationDuration: 260,
                 }}
@@ -137,11 +140,13 @@ function AppShell() {
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
-      <ProgressProvider>
-        <SoundProvider>
-          <AppShell />
-        </SoundProvider>
-      </ProgressProvider>
+      <LoopingBackgroundProvider>
+        <ProgressProvider>
+          <SoundProvider>
+            <AppShell />
+          </SoundProvider>
+        </ProgressProvider>
+      </LoopingBackgroundProvider>
     </GestureHandlerRootView>
   );
 }

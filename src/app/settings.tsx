@@ -4,6 +4,7 @@ import { Monitor, Moon, Palette, Sun, Volume2, VolumeX, Zap } from 'lucide-react
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useColorScheme } from 'nativewind';
 import Button from '../components/Button';
+import { LoopingBackground } from '../components/DesignTextures';
 import Header from '../components/Header';
 import NdsText from '../components/NdsText';
 import { useProgress, type Settings } from '../state/ProgressContext';
@@ -34,6 +35,7 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.screen}>
+      <LoopingBackground opacity={isDark ? 0.06 : 0.18} />
       <Header title="SETTINGS" subtitle="TUNE THE GAME TO YOUR STYLE" />
       <ScrollView
         style={styles.scroll}

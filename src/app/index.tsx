@@ -11,6 +11,7 @@ import {
   Zap,
 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LoopingBackground } from '../components/DesignTextures';
 import NdsText from '../components/NdsText';
 import WordHuntLogo from '../components/WordHuntLogo';
 import { useProgress } from '../state/ProgressContext';
@@ -33,6 +34,7 @@ export default function HomeScreen() {
       className="flex-1 bg-transparent"
       style={styles.safeArea}
     >
+      <LoopingBackground opacity={isDark ? 0.06 : 0.18} />
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}

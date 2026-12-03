@@ -15,6 +15,7 @@ interface Props {
   boardSize: number; // width = height in px
   found: PlacedWord[]; // controlled by parent
   onWordFound: (word: PlacedWord) => void;
+  onBoardTouch?: () => void;
   hapticsEnabled?: boolean;
 }
 
@@ -101,7 +102,14 @@ function LetterCell({
   );
 }
 
-export default function GameBoard({ puzzle, boardSize, found, onWordFound, hapticsEnabled = true }: Props) {
+export default function GameBoard({
+  puzzle,
+  boardSize,
+  found,
+  onWordFound,
+  onBoardTouch,
+  hapticsEnabled = true,
+}: Props) {
   const { size, grid } = puzzle;
   const cell = boardSize / size;
   const font = useFont(require('../../assets/fonts/NDS12.ttf'), cell * 0.58);
@@ -119,6 +127,7 @@ export default function GameBoard({ puzzle, boardSize, found, onWordFound, hapti
     playTick(length);
     if (hapticsEnabled) void Haptics.selectionAsync();
   }, [hapticsEnabled]);
+  const notifyBoardTouch = useCallback(() => onBoardTouch?.(), [onBoardTouch]);
 
   const finish = useCallback((r0: number, c0: number, r1: number, c1: number) => {
     const match = matchSelection(puzzle, { r: r0, c: c0 }, { r: r1, c: c1 });
@@ -146,6 +155,7 @@ export default function GameBoard({ puzzle, boardSize, found, onWordFound, hapti
           endR.value = r;
           endC.value = c;
           trailOpacity.value = withTiming(1, { duration: 60 });
+          scheduleOnRN(notifyBoardTouch);
           scheduleOnRN(tick, 1);
         })
         .onUpdate((e) => {
@@ -161,7 +171,7 @@ export default function GameBoard({ puzzle, boardSize, found, onWordFound, hapti
           scheduleOnRN(finish, startR.value, startC.value, endR.value, endC.value);
           trailOpacity.value = withTiming(0, { duration: 220 });
         }),
-    [cell, size, startR, startC, endR, endC, trailOpacity, tick, finish]
+    [cell, size, startR, startC, endR, endC, trailOpacity, tick, finish, notifyBoardTouch]
   );
   /* eslint-enable react-hooks/immutability */
 

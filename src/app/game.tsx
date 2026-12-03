@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Lightbulb } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import GameBoard from '../components/GameBoard';
 import WordList from '../components/WordList';
 import Header, { useGoBack } from '../components/Header';
 import LevelCompleteModal from '../components/LevelCompleteModal';
 import NdsText from '../components/NdsText';
+import { LoopingBackground } from '../components/DesignTextures';
 import { levelPuzzle, unlimitedPuzzle, type PlacedWord, type Puzzle } from '../game/generatePuzzle';
+import { calculateParSeconds, calculateScore, calculateStars, formatElapsedTime } from '../game/scoring';
 import { levelIntro } from '../game/tiers';
 import { playSfx } from '../audio/sound';
 import { useProgress } from '../state/ProgressContext';
@@ -32,14 +34,84 @@ export default function GameRoute() {
   );
   const [found, setFound] = useState<PlacedWord[]>([]);
   const [showComplete, setShowComplete] = useState(false);
+  const [completionResult, setCompletionResult] = useState<{
+    stars: number;
+    elapsedMs: number;
+    score: number;
+    isNewBest: boolean;
+  } | null>(null);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [routeFocused, setRouteFocused] = useState(true);
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const recentPacks = useRef<string[]>([]);
   const counted = useRef(false);
+  const timerStarted = useRef(false);
+  const elapsedMsRef = useRef(0);
+  const startedAtRef = useRef<number | null>(null);
 
   const boardSize = Math.min(Math.min(width, 430) - 36, height * 0.44, 390);
   const complete = puzzle.words.length > 0 && found.length === puzzle.words.length;
+  const timerRunning = hasStarted && routeFocused && appActive && !showComplete && !complete;
   const progressSegments = puzzle.words.length
     ? Math.ceil((found.length / puzzle.words.length) * 10)
     : 0;
+
+  useFocusEffect(
+    React.useCallback(() => {
+      setRouteFocused(true);
+      return () => setRouteFocused(false);
+    }, [])
+  );
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      setAppActive(state === 'active');
+    });
+    return () => subscription.remove();
+  }, []);
+
+  const readElapsedMs = React.useCallback(() => {
+    const startedAt = startedAtRef.current;
+    return startedAt === null ? elapsedMsRef.current : elapsedMsRef.current + Date.now() - startedAt;
+  }, []);
+
+  const pauseTimer = React.useCallback(() => {
+    if (startedAtRef.current === null) return;
+    const total = readElapsedMs();
+    elapsedMsRef.current = total;
+    startedAtRef.current = null;
+    setElapsedMs(total);
+  }, [readElapsedMs]);
+
+  const startTimer = React.useCallback(() => {
+    if (timerStarted.current) return;
+    timerStarted.current = true;
+    elapsedMsRef.current = 0;
+    startedAtRef.current =
+      appActive && routeFocused && !showComplete && !complete ? Date.now() : null;
+    setHasStarted(true);
+    setElapsedMs(0);
+  }, [appActive, routeFocused, showComplete, complete]);
+
+  const resetTimer = () => {
+    timerStarted.current = false;
+    elapsedMsRef.current = 0;
+    startedAtRef.current = null;
+    setHasStarted(false);
+    setElapsedMs(0);
+    setCompletionResult(null);
+  };
+
+  useEffect(() => {
+    if (!timerRunning) {
+      pauseTimer();
+      return;
+    }
+    if (startedAtRef.current === null) startedAtRef.current = Date.now();
+    const interval = setInterval(() => setElapsedMs(readElapsedMs()), 250);
+    return () => clearInterval(interval);
+  }, [timerRunning, pauseTimer, readElapsedMs]);
 
   // Show the "complete" popup shortly after the last word is found.
   useEffect(() => {
@@ -51,13 +123,24 @@ export default function GameRoute() {
     return () => clearTimeout(t);
   }, [complete]);
 
-  // Save progress once per puzzle.
+  // Capture the clock at the final found word and persist this puzzle's result once.
   useEffect(() => {
     if (!complete || counted.current) return;
     counted.current = true;
-    if (mode === 'campaign') completeLevel(level);
-    else recordUnlimited(size);
-  }, [complete]); // eslint-disable-line react-hooks/exhaustive-deps
+    const finalElapsedMs = readElapsedMs();
+    elapsedMsRef.current = finalElapsedMs;
+    startedAtRef.current = null;
+    setElapsedMs(finalElapsedMs);
+    const parSeconds = calculateParSeconds(puzzle.words.length, puzzle.size, mode);
+    const stars = calculateStars(0, finalElapsedMs, parSeconds);
+    const score = calculateScore(puzzle.words, finalElapsedMs / 1000, 0, parSeconds);
+    const result = { stars, elapsedMs: finalElapsedMs, score };
+    const isNewBest =
+      mode === 'campaign'
+        ? completeLevel(level, result)
+        : recordUnlimited(size, result);
+    setCompletionResult({ ...result, isNewBest });
+  }, [complete, completeLevel, level, mode, puzzle, readElapsedMs, recordUnlimited, size]);
 
   const loadNext = () => {
     if (mode === 'campaign') {
@@ -70,6 +153,7 @@ export default function GameRoute() {
     }
     setFound([]);
     setShowComplete(false);
+    resetTimer();
     counted.current = false;
   };
 
@@ -77,6 +161,7 @@ export default function GameRoute() {
     setPuzzle(mode === 'campaign' ? levelPuzzle(level) : unlimitedPuzzle(size, recentPacks.current));
     setFound([]);
     setShowComplete(false);
+    resetTimer();
     counted.current = false;
   };
 
@@ -86,8 +171,15 @@ export default function GameRoute() {
 
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.screen}>
+      <LoopingBackground opacity={isDark ? 0.06 : 0.18} />
       <Header title={title} subtitle={subtitle} onBack={goBack} onRestart={restartPuzzle} />
       <View style={styles.content}>
+        <NdsText
+          className="text-nds-9 font-nds-black tracking-nds-label text-nds-text dark:text-nds-dark-text"
+          accessibilityLabel={`Elapsed time ${formatElapsedTime(elapsedMs)}`}
+        >
+          {formatElapsedTime(elapsedMs)}
+        </NdsText>
         <View className="flex-row items-center justify-between" style={styles.statusRow}>
           <NdsText numberOfLines={1} className="text-nds-9 font-nds-black tracking-nds-label text-[#006699] dark:text-nds-dark-cyan">
             THEME · {puzzle.theme.toUpperCase()}
@@ -127,6 +219,7 @@ export default function GameRoute() {
             boardSize={boardSize}
             found={found}
             onWordFound={(w) => setFound((prev) => [...prev, w])}
+            onBoardTouch={startTimer}
             hapticsEnabled={settings.haptics}
           />
         </View>
@@ -147,6 +240,10 @@ export default function GameRoute() {
         visible={showComplete}
         title={mode === 'campaign' ? `Level ${level} complete!` : 'Puzzle solved!'}
         subtitle={`All ${puzzle.words.length} words found`}
+        stars={completionResult?.stars}
+        time={completionResult ? formatElapsedTime(completionResult.elapsedMs) : undefined}
+        score={completionResult?.score}
+        isNewBest={completionResult?.isNewBest}
         actions={[
           { title: mode === 'campaign' ? 'Next level →' : 'Next puzzle →', onPress: loadNext },
           { title: mode === 'campaign' ? 'Level map' : 'Change size', onPress: goBack, variant: 'secondary' },

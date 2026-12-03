@@ -44,10 +44,10 @@ configuration is in [app.json](./app.json), and cloud build profiles are in
 | Screen / route | Purpose and behavior |
 |---|---|
 | Home — `/` | Shows the Word Hunt logo and entry points for campaign play, Unlimited, and Settings. Campaign continuation uses the saved highest unlocked level. Implemented in [src/app/index.tsx](./src/app/index.tsx). |
-| Level Select — `/levels` | Shows campaign world progress and level tiles. The current level and completed levels are playable; future levels are locked. Implemented in [src/app/levels.tsx](./src/app/levels.tsx). |
-| Unlimited — `/unlimited` | Offers 5×5 through 10×10 grids and shows the saved solved count for each size. Each new puzzle chooses a theme. Implemented in [src/app/unlimited.tsx](./src/app/unlimited.tsx). |
+| Level Select — `/levels` | Shows campaign world progress and level tiles. The current level and completed levels are playable; future levels are locked. Completed tiles also show their best earned star count. Implemented in [src/app/levels.tsx](./src/app/levels.tsx). |
+| Unlimited — `/unlimited` | Offers 5×5 through 10×10 grids and shows the saved solved count and best time for each size. Each new puzzle chooses a theme. Implemented in [src/app/unlimited.tsx](./src/app/unlimited.tsx). |
 | Settings — `/settings` | Controls Light/Dark/System theme, sound effects, music, and vibration; provides the progress-reset confirmation. Implemented in [src/app/settings.tsx](./src/app/settings.tsx). |
-| Gameplay — `/game` | Renders either a campaign level or an Unlimited puzzle, with the grid, word bank, progress, back/restart controls, and completion overlay. Implemented in [src/app/game.tsx](./src/app/game.tsx). |
+| Gameplay — `/game` | Renders either a campaign level or an Unlimited puzzle, with a touch-started active timer, the grid, word bank, progress, back/restart controls, and a completion overlay with stars, time, score, and new-best status. Implemented in [src/app/game.tsx](./src/app/game.tsx). |
 | App shell and splash | Loads NDS12, resolves the theme, provides app-wide providers, device/status framing, and a short reduced-motion-aware splash. Implemented in [src/app/_layout.tsx](./src/app/_layout.tsx). |
 
 Gameplay route parameters:
@@ -65,7 +65,9 @@ actions.
 
 - [src/game/tiers.ts](./src/game/tiers.ts) defines the campaign difficulty
   bands, grid sizes, word-count ranges, directions, reverse-word probability,
-  Unlimited presets, and level-introduction messages.
+  Unlimited presets, level-introduction messages, and par-time constants.
+- [src/game/scoring.ts](./src/game/scoring.ts) contains pure par-time, star,
+  score, time-formatting, and best-record rules.
 - [src/game/wordPacks.ts](./src/game/wordPacks.ts) contains themed vocabulary
   packs, including animals, food, space, nature, sports, and home.
 - [src/game/generatePuzzle.ts](./src/game/generatePuzzle.ts) builds grids,
@@ -87,16 +89,18 @@ actions.
 - [src/components/LevelCompleteModal.tsx](./src/components/LevelCompleteModal.tsx)
   supplies the existing completion actions.
 - [src/app/game.tsx](./src/app/game.tsx) owns the current puzzle, found-word
-  state, progress display, restart/next-puzzle flow, and saving a completed
-  campaign level or Unlimited result.
+  state, active elapsed-time display, progress display, restart/next-puzzle
+  flow, and saving a completed campaign level or Unlimited result.
 
 ### Saved progress and preferences
 
 - [src/state/ProgressContext.tsx](./src/state/ProgressContext.tsx) owns
-  `highestLevel`, per-grid Unlimited solved counts, sound/music/haptics
-  preferences, and the Light/Dark/System theme choice.
+  `highestLevel`, campaign best stars/time/score, per-grid Unlimited solved
+  counts and best time/score, sound/music/haptics preferences, and the
+  Light/Dark/System theme choice.
 - [src/state/storage.ts](./src/state/storage.ts) reads and writes the saved
-  JSON through AsyncStorage. The storage key is `wordhunt:v1`.
+  JSON through AsyncStorage, normalizing missing or corrupt saved fields. The
+  storage key is `wordhunt:v1`.
 - Resetting progress resets campaign and Unlimited progress while preserving
   the user's settings.
 
@@ -129,14 +133,19 @@ actions.
   animated button. Its surfaces are solid colors; the Reset Progress danger
   variant has separate dark-mode colors and readable text.
 - [src/components/DesignTextures.tsx](./src/components/DesignTextures.tsx)
-  wraps the ambient SVG texture in a repeating SVG `Pattern` and animates it
-  diagonally by one 118px tile over 22 seconds. It pauses for reduced-motion
-  preferences and when the route is unfocused. It also exposes the top status
-  strip artwork.
+  wraps the ambient SVG texture in a repeating SVG `Pattern`. A
+  `LoopingBackgroundProvider` holds one shared Reanimated offset and runs the
+  diagonal 118px/22-second loop. Each route renders its own background layer
+  using that shared offset, so the visual remains behind the route content
+  while the animation phase continues across navigation. It pauses for
+  reduced-motion preferences. The module also exposes the top status strip
+  artwork.
 - [src/components/WordHuntLogo.tsx](./src/components/WordHuntLogo.tsx)
   recreates the logo from React Native SVG primitives.
 - [src/components/LevelCompleteModal.tsx](./src/components/LevelCompleteModal.tsx)
-  uses the shared button and theme styling for its actions.
+  uses the shared button and theme styling for its actions. On web, dismissal
+  skips exit motion to avoid a Reanimated DOM cleanup race; native keeps its
+  existing exit animation.
 
 Texture source files are in [assets/figma/](./assets/figma/):
 
@@ -154,7 +163,8 @@ The app's native Expo icon source is in [assets/expo.icon/](./assets/expo.icon/)
 
 - [src/app/_layout.tsx](./src/app/_layout.tsx) loads the NDS12 font, listens
   for OS appearance changes, applies the resolved NativeWind theme, wraps
-  routes in progress/audio providers, and renders the app shell and splash.
+  routes in progress/audio/background providers, and renders the app shell
+  and splash.
 - The shell is portrait-first, has a maximum device width of 430px, and uses
   a framed presentation on wider screens. The status strip is separate from
   the screen-level route header.
@@ -200,14 +210,20 @@ The app's native Expo icon source is in [assets/expo.icon/](./assets/expo.icon/)
    tile textures, corrected Unlimited row styling/placement, and centered
    letter glyphs in their cells across supported grid sizes.
 5. **Ambient motion:** made the background texture loop seamlessly by one
-   tile, respecting reduced-motion preferences and route focus.
+   tile, respecting reduced-motion preferences. A shared app-shell animation
+   phase now continues through route transitions instead of restarting on
+   each screen.
 6. **Header and Reset Progress refinement:** made the gameplay header
    full-bleed while keeping content gutters below it; removed its texture;
    removed button surface texture; improved danger-button contrast in dark
    mode; and changed the web/native confirmation to:
    “This will reset your entire progress. Are you sure you want to continue?”
    The progress-reset action continues to preserve settings.
-7. **Handoff material:** added
+7. **Timer and scoring:** added an active-play timer that starts on first board
+   touch and pauses when play is interrupted; campaign and Unlimited results
+   now save best stars, time, and score with backward-compatible storage
+   normalization. Existing campaign unlocks still depend only on completion.
+8. **Handoff material:** added
    [FIGMA_PORTING_CHECKLIST.md](./FIGMA_PORTING_CHECKLIST.md) for screens,
    controls, assets, and icons, and
    [NATIVEWIND_SETUP_SUMMARY.md](./NATIVEWIND_SETUP_SUMMARY.md) for setup

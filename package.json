@@ -53,6 +53,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "test:scoring": "node scripts/test-scoring.cjs",
     "postinstall": "npx setup-skia-web public"
   },
   "private": true

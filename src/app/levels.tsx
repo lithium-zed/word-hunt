@@ -1,14 +1,16 @@
 import React, { useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { BarChart3, Check, LockKeyhole } from 'lucide-react-native';
+import { BarChart3, Check, LockKeyhole, Star } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useColorScheme } from 'nativewind';
 import Header from '../components/Header';
+import { LoopingBackground } from '../components/DesignTextures';
 import NdsText from '../components/NdsText';
 import { useProgress } from '../state/ProgressContext';
 import { sizeForLevel } from '../game/tiers';
 import { playSfx } from '../audio/sound';
+import { colors } from '../theme';
 
 const COLS = 5;
 const GAP = 8;
@@ -16,7 +18,7 @@ const GAP = 8;
 export default function LevelsScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const { highestLevel } = useProgress();
+  const { highestLevel, campaignBests } = useProgress();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
 
@@ -29,6 +31,7 @@ export default function LevelsScreen() {
 
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.screen}>
+      <LoopingBackground opacity={isDark ? 0.06 : 0.18} />
       <Header title="LEVEL SELECT" subtitle="CAMPAIGN MAP" />
       <View style={[styles.progressPanel, isDark && styles.progressPanelDark]}>
         <View className="flex-row items-center justify-between">
@@ -64,6 +67,7 @@ export default function LevelsScreen() {
           const done = item < highestLevel;
           const current = item === highestLevel;
           const size = sizeForLevel(item);
+          const stars = campaignBests[item]?.bestStars ?? 0;
           const tileStyle = current
             ? styles.current
             : done
@@ -90,7 +94,11 @@ export default function LevelsScreen() {
                 pressed && !locked && styles.pressed,
               ]}
               accessibilityRole="button"
-              accessibilityLabel={locked ? `Level ${item}, locked` : `Level ${item}, ${size} by ${size}`}
+              accessibilityLabel={
+                locked
+                  ? `Level ${item}, locked`
+                  : `Level ${item}, ${size} by ${size}${done ? `, ${stars} stars` : ''}`
+              }
               accessibilityState={{ disabled: locked }}
             >
               {locked ? (
@@ -100,9 +108,21 @@ export default function LevelsScreen() {
               ) : null}
               <NdsText style={[styles.num, { color: numberColor }]}>{item}</NdsText>
               {!locked && (
-                <NdsText style={[styles.sub, { color: current ? '#27343a' : '#effff7' }]}>
-                  {done ? 'DONE' : `${size}×${size}`}
-                </NdsText>
+                done ? (
+                  <View className="flex-row items-center" style={styles.doneDetails}>
+                    <NdsText style={[styles.sub, { color: '#effff7' }]}>DONE</NdsText>
+                    <Star
+                      size={8}
+                      color={stars ? colors.markerGold : isDark ? colors.darkMuted : colors.muted}
+                      fill={stars ? colors.markerGold : 'transparent'}
+                    />
+                    <NdsText style={[styles.sub, { color: '#effff7' }]}>{stars}/3</NdsText>
+                  </View>
+                ) : (
+                  <NdsText style={[styles.sub, { color: current ? '#27343a' : '#effff7' }]}>
+                    {`${size}×${size}`}
+                  </NdsText>
+                )
               )}
             </Pressable>
           );
@@ -159,4 +179,5 @@ const styles = StyleSheet.create({
   pressed: { transform: [{ translateY: 2 }], shadowOffset: { width: 0, height: 1 } },
   num: { fontSize: 17, fontWeight: '900' },
   sub: { fontSize: 7, fontWeight: '900', letterSpacing: 0.3 },
+  doneDetails: { gap: 2 },
 });
