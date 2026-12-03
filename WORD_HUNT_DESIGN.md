@@ -1,6 +1,6 @@
 # Word Hunt — Project and Design Guide
 
-Last updated: 2026-12-03
+Last updated: 2026-12-04
 
 This is a handoff guide to the Word Hunt app: what it does, how its screens and
 gameplay fit together, where the design and assets live, and what has been
@@ -43,17 +43,18 @@ configuration is in [app.json](./app.json), and cloud build profiles are in
 
 | Screen / route | Purpose and behavior |
 |---|---|
-| Home — `/` | Shows the Word Hunt logo and entry points for campaign play, Unlimited, and Settings. Campaign continuation uses the saved highest unlocked level. Implemented in [src/app/index.tsx](./src/app/index.tsx). |
+| Home — `/` | Shows the Word Hunt logo and entry points for campaign play, Unlimited, Daily Challenge, and Settings. The Daily entry shows today's theme, completion/resume status, and current streak. Campaign continuation uses the saved highest unlocked level. Implemented in [src/app/index.tsx](./src/app/index.tsx). |
 | Level Select — `/levels` | Shows campaign world progress and level tiles. The current level and completed levels are playable; future levels are locked. Completed tiles also show their best earned star count. Implemented in [src/app/levels.tsx](./src/app/levels.tsx). |
 | Unlimited — `/unlimited` | Offers 5×5 through 10×10 grids and shows the saved solved count and best time for each size. Each new puzzle chooses a theme. Implemented in [src/app/unlimited.tsx](./src/app/unlimited.tsx). |
 | Settings — `/settings` | Controls Light/Dark/System theme, sound effects, music, and vibration; provides the progress-reset confirmation. Implemented in [src/app/settings.tsx](./src/app/settings.tsx). |
-| Gameplay — `/game` | Renders either a campaign level or an Unlimited puzzle, with a touch-started active timer, the grid, word bank, progress, back/restart controls, and a completion overlay with stars, time, score, and new-best status. Implemented in [src/app/game.tsx](./src/app/game.tsx). |
+| Gameplay — `/game` | Renders a campaign level, Unlimited puzzle, or hidden-word Daily Challenge, with a touch-started active timer, grid, progress, hints, back/restart controls, and a completion overlay with stars, time, and score. Implemented in [src/app/game.tsx](./src/app/game.tsx). |
 | App shell and splash | Loads NDS12, resolves the theme, provides app-wide providers, device/status framing, and a short reduced-motion-aware splash. Implemented in [src/app/_layout.tsx](./src/app/_layout.tsx). |
 
 Gameplay route parameters:
 
 - Campaign: `/game?mode=campaign&level=<level>`
 - Unlimited: `/game?mode=unlimited&size=<grid-size>`
+- Daily Challenge: `/game?mode=daily`
 
 The app retains its completion overlay even though the Figma reference did not
 include one. It provides Next level/puzzle, Level map/Change size, and Home
@@ -76,6 +77,11 @@ actions.
   selects and places words, fills unused cells, and exposes the matching
   helpers used by the board. Campaign levels use deterministic seeds;
   Unlimited puzzles use random themes and avoid recently used packs.
+- [src/game/daily.ts](./src/game/daily.ts) and
+  [src/game/dailyValidation.ts](./src/game/dailyValidation.ts) generate
+  date-keyed 12×12 Daily puzzles and enforce that every target appears exactly
+  once and no other word from its theme pack appears in the grid. The 12×12
+  grid is exclusive to Daily; Unlimited remains 5×5 through 10×10.
 
 ### Board interaction and completion
 
@@ -92,19 +98,21 @@ actions.
   supplies the existing completion actions.
 - [src/app/game.tsx](./src/app/game.tsx) owns the current puzzle, found-word
   state, active elapsed-time display, progress display, restart/next-puzzle
-  flow, and saving a completed campaign level or Unlimited result.
+  flow, and saving completed campaign, Unlimited, or first-per-date Daily
+  results. Daily targets are hidden; only found-word chips are shown.
 
 ### Saved progress and preferences
 
 - [src/state/ProgressContext.tsx](./src/state/ProgressContext.tsx) owns
   `highestLevel`, campaign best stars/time/score, per-grid Unlimited solved
-  counts and best time/score, the persisted hint balance, sound/music/haptics
-  preferences, and the Light/Dark/System theme choice.
+  counts and best time/score, Daily history/streak/resume data, the persisted
+  hint balance, sound/music/haptics preferences, and the Light/Dark/System
+  theme choice.
 - [src/state/storage.ts](./src/state/storage.ts) reads and writes the saved
   JSON through AsyncStorage, normalizing missing or corrupt saved fields. The
   storage key is `wordhunt:v1`.
-- Resetting progress resets campaign and Unlimited progress while preserving
-  the user's settings.
+- Resetting progress clears campaign, Unlimited, Daily history/streak/resume,
+  and hint progress while preserving the user's settings.
 
 ## Design system and visual implementation
 
@@ -228,8 +236,13 @@ The app's native Expo icon source is in [assets/expo.icon/](./assets/expo.icon/)
 8. **Hints:** added persisted, capped hint charges; Peek pulses the first cell
    of a randomly chosen unfound word, and Reveal marks a random unfound word
    through the normal found-word feedback path. Three-star campaign records
-   grant a charge once per level; Daily reward hooks use the shared charge API.
-9. **Handoff material:** added
+   grant a charge once per level; first Daily completions grant a charge, with
+   additional rewards at streaks of 7 and 30.
+9. **Daily Challenge:** added stable date-keyed 12×12 puzzles with hidden
+   targets, strict one-occurrence/no-extra-pack-word validation, resumable
+   progress, first-completion history, streaks, and capped hint rewards. The
+   Home entry and found-word chips reuse existing styles.
+10. **Handoff material:** added
    [FIGMA_PORTING_CHECKLIST.md](./FIGMA_PORTING_CHECKLIST.md) for screens,
    controls, assets, and icons, and
    [NATIVEWIND_SETUP_SUMMARY.md](./NATIVEWIND_SETUP_SUMMARY.md) for setup
@@ -245,7 +258,8 @@ The app's native Expo icon source is in [assets/expo.icon/](./assets/expo.icon/)
 - [src/app/levels.tsx](./src/app/levels.tsx) — campaign map.
 - [src/app/unlimited.tsx](./src/app/unlimited.tsx) — grid-size chooser.
 - [src/app/settings.tsx](./src/app/settings.tsx) — theme, feedback, reset.
-- [src/app/game.tsx](./src/app/game.tsx) — campaign and Unlimited gameplay.
+- [src/app/game.tsx](./src/app/game.tsx) — campaign, Unlimited, and Daily
+  gameplay.
 
 ### Components
 
@@ -269,6 +283,11 @@ The app's native Expo icon source is in [assets/expo.icon/](./assets/expo.icon/)
 
 - [src/game/generatePuzzle.ts](./src/game/generatePuzzle.ts) — puzzle
   generation, seeding, and word matching.
+- [src/game/daily.ts](./src/game/daily.ts) and
+  [src/game/dailyValidation.ts](./src/game/dailyValidation.ts) — deterministic
+  Daily rules, streaks, resume, and validation.
+- [src/game/boardLayout.ts](./src/game/boardLayout.ts) — responsive board and
+  cell sizing.
 - [src/game/tiers.ts](./src/game/tiers.ts) — difficulty and grid configuration.
 - [src/game/wordPacks.ts](./src/game/wordPacks.ts) — themed word vocabulary.
 - [src/state/ProgressContext.tsx](./src/state/ProgressContext.tsx) —
@@ -309,6 +328,7 @@ npx expo start
 npx expo start --web
 npx expo lint
 npx tsc --noEmit
+npm run test:scoring
 ```
 
 For static platform exports:
@@ -318,11 +338,12 @@ npx expo export --platform web
 npx expo export --platform android
 ```
 
-Lint and TypeScript checks passed during the latest header/reset UI update.
-Browser review covered the Unlimited grid chooser, gameplay header, Settings in
-light and dark themes, and the reset confirmation (which was dismissed without
-resetting progress). Web and Android exports passed during earlier project
-validation; rerun them after later code changes.
+The latest Daily Challenge checks include `npx expo lint`, `npx tsc --noEmit`,
+and `npm run test:scoring`. The pure-logic test generates 365 consecutive
+Daily puzzles; the latest recorded slowest generation was 31.77 ms, with no
+word packs excluded from rotation. Browser review covered the Daily Home entry
+and 12×12 gameplay in Light and Dark themes. Web and Android exports passed
+during earlier project validation; rerun them after later code changes.
 
 ## Notes for future contributors
 

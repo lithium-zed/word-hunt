@@ -1,6 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CampaignBest, UnlimitedBest } from '../game/scoring';
 import { INITIAL_HINT_CHARGES, MAX_HINT_CHARGES } from '../game/hints';
+import {
+  isDateKey,
+  normalizeDailyProgress,
+  type DailyHistoryEntry,
+  type DailyProgress,
+} from '../game/daily';
 
 export interface SavedSettings {
   sound: boolean;
@@ -15,6 +21,11 @@ export interface SavedProgress {
   unlimitedSolved: Record<number, number>;
   campaignBests: Record<number, CampaignBest>;
   unlimitedBests: Record<number, UnlimitedBest>;
+  dailyStreak: number;
+  bestStreak: number;
+  lastDailyCompletedKey: string | null;
+  dailyHistory: DailyHistoryEntry[];
+  dailyInProgress: DailyProgress | null;
   settings: SavedSettings;
 }
 
@@ -75,7 +86,31 @@ function normalizeUnlimitedBests(value: unknown): Record<number, UnlimitedBest> 
   return result;
 }
 
-export function normalizeSavedProgress(value: unknown): SavedProgress {
+function normalizeDailyHistory(value: unknown): DailyHistoryEntry[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((entry): entry is Record<string, unknown> => isRecord(entry))
+    .filter(
+      (entry) =>
+        isDateKey(entry.dateKey) &&
+        typeof entry.theme === 'string' &&
+        typeof entry.stars === 'number' &&
+        Number.isInteger(entry.stars) &&
+        entry.stars >= 1 &&
+        entry.stars <= 3
+    )
+    .map((entry) => ({
+      dateKey: entry.dateKey as string,
+      theme: entry.theme as string,
+      stars: entry.stars as number,
+      timeMs: nonNegativeInteger(entry.timeMs),
+      score: nonNegativeInteger(entry.score),
+      hintsUsed: nonNegativeInteger(entry.hintsUsed),
+    }))
+    .slice(-60);
+}
+
+export function normalizeSavedProgress(value: unknown, todayKey?: string): SavedProgress {
   const saved = isRecord(value) ? value : {};
   const settings = isRecord(saved.settings) ? saved.settings : {};
   return {
@@ -87,6 +122,13 @@ export function normalizeSavedProgress(value: unknown): SavedProgress {
     unlimitedSolved: normalizeCountMap(saved.unlimitedSolved),
     campaignBests: normalizeCampaignBests(saved.campaignBests),
     unlimitedBests: normalizeUnlimitedBests(saved.unlimitedBests),
+    dailyStreak: nonNegativeInteger(saved.dailyStreak),
+    bestStreak: nonNegativeInteger(saved.bestStreak),
+    lastDailyCompletedKey: isDateKey(saved.lastDailyCompletedKey)
+      ? saved.lastDailyCompletedKey
+      : null,
+    dailyHistory: normalizeDailyHistory(saved.dailyHistory),
+    dailyInProgress: normalizeDailyProgress(saved.dailyInProgress, todayKey),
     settings: {
       sound: typeof settings.sound === 'boolean' ? settings.sound : DEFAULT_SETTINGS.sound,
       music: typeof settings.music === 'boolean' ? settings.music : DEFAULT_SETTINGS.music,

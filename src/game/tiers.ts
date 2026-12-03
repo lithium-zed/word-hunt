@@ -14,6 +14,21 @@ export const SECONDS_PER_WORD_BY_SIZE: Record<number, number> = {
 
 export const DAILY_SECONDS_PER_WORD = 25;
 
+export const DAILY_CONFIG = {
+  size: 12,
+  wordCount: [11, 13] as const,
+  minLen: 3,
+  maxLen: 10,
+  shortLen: [3, 5] as const,
+  middleLen: [6, 8] as const,
+  longLen: [9, 10] as const,
+  minShortWords: 3,
+  minLongWords: 2,
+  dirs: ['H', 'V', 'D', 'A'] as Dir[],
+  reverseChance: 0.5,
+  generationAttempts: 200,
+};
+
 export interface Tier {
   size: number;
   wordCount: [min: number, max: number];

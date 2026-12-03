@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Lightbulb } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,6 +12,8 @@ import NdsText from '../components/NdsText';
 import { LoopingBackground } from '../components/DesignTextures';
 import Button from '../components/Button';
 import { levelPuzzle, unlimitedPuzzle, type PlacedWord, type Puzzle } from '../game/generatePuzzle';
+import { dailyPuzzle, getDateKey, restoreDailyFoundWords } from '../game/daily';
+import { boardSizeForViewport } from '../game/boardLayout';
 import { calculateParSeconds, calculateScore, calculateStars, formatElapsedTime } from '../game/scoring';
 import { canAfford, pickHintWord } from '../game/hints';
 import { levelIntro } from '../game/tiers';
@@ -23,19 +25,39 @@ export default function GameRoute() {
   const router = useRouter();
   const goBack = useGoBack();
   const { width, height } = useWindowDimensions();
-  const { completeLevel, recordUnlimited, hintCharges, spendHint, settings } = useProgress();
+  const {
+    completeLevel,
+    recordUnlimited,
+    saveDailyProgress,
+    recordDailyCompletion,
+    hintCharges,
+    spendHint,
+    settings,
+    ready,
+    dailyHistory,
+    dailyInProgress,
+  } = useProgress();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
 
-  const mode = params.mode === 'unlimited' ? 'unlimited' : 'campaign';
+  const mode =
+    params.mode === 'daily'
+      ? 'daily'
+      : params.mode === 'unlimited'
+        ? 'unlimited'
+        : 'campaign';
   const size = Number(params.size) || 5;
+  const [dailyDateKey] = useState(() => getDateKey(new Date()));
 
   const [level, setLevel] = useState(() => Math.max(1, Number(params.level) || 1));
   const [puzzle, setPuzzle] = useState<Puzzle>(() =>
-    mode === 'campaign' ? levelPuzzle(Math.max(1, Number(params.level) || 1)) : unlimitedPuzzle(size)
+    mode === 'daily'
+      ? dailyPuzzle(dailyDateKey)
+      : mode === 'campaign'
+        ? levelPuzzle(Math.max(1, Number(params.level) || 1))
+        : unlimitedPuzzle(size)
   );
   const [found, setFound] = useState<PlacedWord[]>([]);
-  const [hintsUsed, setHintsUsed] = useState(0);
   const [hintedWord, setHintedWord] = useState<PlacedWord | null>(null);
   const [revealedWord, setRevealedWord] = useState<PlacedWord | null>(null);
   const [showComplete, setShowComplete] = useState(false);
@@ -44,6 +66,8 @@ export default function GameRoute() {
     elapsedMs: number;
     score: number;
     isNewBest: boolean;
+    dailyStreak?: number;
+    hintReward?: number;
   } | null>(null);
   const [hasStarted, setHasStarted] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -51,11 +75,14 @@ export default function GameRoute() {
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const recentPacks = useRef<string[]>([]);
   const counted = useRef(false);
+  const dailyInitialized = useRef(mode !== 'daily');
+  const foundRef = useRef<PlacedWord[]>([]);
+  const hintsUsedRef = useRef(0);
   const timerStarted = useRef(false);
   const elapsedMsRef = useRef(0);
   const startedAtRef = useRef<number | null>(null);
 
-  const boardSize = Math.min(Math.min(width, 430) - 36, height * 0.44, 390);
+  const boardSize = boardSizeForViewport(width, height);
   const complete = puzzle.words.length > 0 && found.length === puzzle.words.length;
   const unfoundWords = useMemo(
     () => puzzle.words.filter((word) => !found.some((item) => item.word === word.word)),
@@ -65,7 +92,7 @@ export default function GameRoute() {
   const canReveal = unfoundWords.length > 0 && canAfford(hintCharges, 2);
   const timerRunning = hasStarted && routeFocused && appActive && !showComplete && !complete;
   const progressSegments = puzzle.words.length
-    ? Math.ceil((found.length / puzzle.words.length) * 10)
+    ? Math.floor((found.length / puzzle.words.length) * 10)
     : 0;
 
   useFocusEffect(
@@ -75,17 +102,23 @@ export default function GameRoute() {
     }, [])
   );
 
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      setAppActive(state === 'active');
-    });
-    return () => subscription.remove();
-  }, []);
-
   const readElapsedMs = React.useCallback(() => {
     const startedAt = startedAtRef.current;
     return startedAt === null ? elapsedMsRef.current : elapsedMsRef.current + Date.now() - startedAt;
   }, []);
+
+  const saveDailySnapshot = useCallback(
+    (overrides?: { found?: PlacedWord[]; elapsedMs?: number; hintsUsed?: number }) => {
+      if (mode !== 'daily') return;
+      saveDailyProgress({
+        dateKey: dailyDateKey,
+        foundWords: (overrides?.found ?? foundRef.current).map((word) => word.word),
+        elapsedMs: overrides?.elapsedMs ?? readElapsedMs(),
+        hintsUsed: overrides?.hintsUsed ?? hintsUsedRef.current,
+      });
+    },
+    [dailyDateKey, mode, readElapsedMs, saveDailyProgress]
+  );
 
   const pauseTimer = React.useCallback(() => {
     if (startedAtRef.current === null) return;
@@ -112,15 +145,62 @@ export default function GameRoute() {
     setHasStarted(false);
     setElapsedMs(0);
     setCompletionResult(null);
-    setHintsUsed(0);
+    hintsUsedRef.current = 0;
     setHintedWord(null);
     setRevealedWord(null);
   };
 
   const handleWordFound = useCallback((word: PlacedWord) => {
-    setFound((previous) => [...previous, word]);
-  }, []);
+    if (foundRef.current.some((item) => item.word === word.word)) return;
+    const nextFound = [...foundRef.current, word];
+    foundRef.current = nextFound;
+    setFound(nextFound);
+    saveDailySnapshot({ found: nextFound });
+  }, [saveDailySnapshot]);
   const clearPeek = useCallback(() => setHintedWord(null), []);
+
+  useEffect(() => {
+    if (mode !== 'daily' || !ready || dailyInitialized.current) return;
+    const completedToday = dailyHistory.some((entry) => entry.dateKey === dailyDateKey);
+    const progress =
+      !completedToday && dailyInProgress?.dateKey === dailyDateKey ? dailyInProgress : null;
+    const restored = restoreDailyFoundWords(progress, puzzle);
+    foundRef.current = restored;
+    setFound(restored);
+    const restoredElapsedMs = progress?.elapsedMs ?? 0;
+    elapsedMsRef.current = restoredElapsedMs;
+    startedAtRef.current = null;
+    timerStarted.current = restoredElapsedMs > 0;
+    setElapsedMs(restoredElapsedMs);
+    setHasStarted(restoredElapsedMs > 0);
+    hintsUsedRef.current = progress?.hintsUsed ?? 0;
+    if (completedToday && dailyInProgress?.dateKey === dailyDateKey) saveDailyProgress(null);
+    if (dailyInProgress && dailyInProgress.dateKey !== dailyDateKey) saveDailyProgress(null);
+    dailyInitialized.current = true;
+  }, [
+    dailyDateKey,
+    dailyHistory,
+    dailyInProgress,
+    mode,
+    puzzle,
+    ready,
+    saveDailyProgress,
+  ]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        saveDailySnapshot({ elapsedMs: readElapsedMs() });
+        pauseTimer();
+      }
+      setAppActive(state === 'active');
+    });
+    return () => subscription.remove();
+  }, [pauseTimer, readElapsedMs, saveDailySnapshot]);
+
+  useEffect(() => {
+    if (mode === 'daily' && !routeFocused) saveDailySnapshot();
+  }, [mode, routeFocused, saveDailySnapshot]);
 
   const peekHint = () => {
     const word = pickHintWord(unfoundWords, Math.random);
@@ -134,7 +214,8 @@ export default function GameRoute() {
       return;
     }
     playSfx('tap');
-    setHintsUsed((previous) => previous + 1);
+    hintsUsedRef.current += 1;
+    saveDailySnapshot({ hintsUsed: hintsUsedRef.current });
     setHintedWord(word);
   };
 
@@ -149,7 +230,8 @@ export default function GameRoute() {
       return;
     }
     playSfx('tap');
-    setHintsUsed((previous) => previous + 1);
+    hintsUsedRef.current += 1;
+    saveDailySnapshot({ hintsUsed: hintsUsedRef.current });
     setRevealedWord(word);
   };
 
@@ -176,23 +258,54 @@ export default function GameRoute() {
   // Capture the clock at the final found word and persist this puzzle's result once.
   useEffect(() => {
     if (!complete || counted.current) return;
+    if (mode === 'daily' && !ready) return;
     counted.current = true;
     const finalElapsedMs = readElapsedMs();
     elapsedMsRef.current = finalElapsedMs;
     startedAtRef.current = null;
-    setElapsedMs(finalElapsedMs);
+    const finalHintsUsed = hintsUsedRef.current;
     const parSeconds = calculateParSeconds(puzzle.words.length, puzzle.size, mode);
-    const stars = calculateStars(hintsUsed, finalElapsedMs, parSeconds);
-    const score = calculateScore(puzzle.words, finalElapsedMs / 1000, hintsUsed, parSeconds);
+    const stars = calculateStars(finalHintsUsed, finalElapsedMs, parSeconds);
+    const score = calculateScore(
+      puzzle.words,
+      finalElapsedMs / 1000,
+      finalHintsUsed,
+      parSeconds,
+      mode === 'daily'
+    );
     const result = { stars, elapsedMs: finalElapsedMs, score };
-    const isNewBest =
-      mode === 'campaign'
-        ? completeLevel(level, result)
-        : recordUnlimited(size, result);
-    setCompletionResult({ ...result, isNewBest });
-  }, [complete, completeLevel, hintsUsed, level, mode, puzzle, readElapsedMs, recordUnlimited, size]);
+    if (mode === 'campaign') {
+      setCompletionResult({ ...result, isNewBest: completeLevel(level, result) });
+    } else if (mode === 'unlimited') {
+      setCompletionResult({ ...result, isNewBest: recordUnlimited(size, result) });
+    } else {
+      const dailyOutcome = recordDailyCompletion(dailyDateKey, puzzle.theme, {
+        ...result,
+        hintsUsed: finalHintsUsed,
+      });
+      setCompletionResult({
+        ...result,
+        isNewBest: false,
+        dailyStreak: dailyOutcome.streak,
+        hintReward: dailyOutcome.hintReward,
+      });
+    }
+  }, [
+    complete,
+    completeLevel,
+    dailyDateKey,
+    level,
+    mode,
+    puzzle,
+    readElapsedMs,
+    ready,
+    recordDailyCompletion,
+    recordUnlimited,
+    size,
+  ]);
 
   const loadNext = () => {
+    if (mode === 'daily') return;
     if (mode === 'campaign') {
       const next = level + 1;
       setLevel(next);
@@ -201,6 +314,7 @@ export default function GameRoute() {
       recentPacks.current = [...recentPacks.current, puzzle.packId].slice(-3);
       setPuzzle(unlimitedPuzzle(size, recentPacks.current));
     }
+    foundRef.current = [];
     setFound([]);
     setShowComplete(false);
     resetTimer();
@@ -208,22 +322,41 @@ export default function GameRoute() {
   };
 
   const restartPuzzle = () => {
-    setPuzzle(mode === 'campaign' ? levelPuzzle(level) : unlimitedPuzzle(size, recentPacks.current));
+    setPuzzle(
+      mode === 'daily'
+        ? dailyPuzzle(dailyDateKey)
+        : mode === 'campaign'
+          ? levelPuzzle(level)
+          : unlimitedPuzzle(size, recentPacks.current)
+    );
+    foundRef.current = [];
     setFound([]);
     setShowComplete(false);
     resetTimer();
     counted.current = false;
+    saveDailySnapshot({ found: [], elapsedMs: 0, hintsUsed: 0 });
   };
 
-  const title = mode === 'campaign' ? `LEVEL ${level}` : 'UNLIMITED';
+  const title =
+    mode === 'campaign' ? `LEVEL ${level}` : mode === 'daily' ? 'Daily Challenge' : 'UNLIMITED';
   const subtitle = `${puzzle.size} × ${puzzle.size} GRID`;
   const intro = mode === 'campaign' ? levelIntro(level) : null;
+  const completionSubtitle =
+    mode === 'daily'
+      ? completionResult?.hintReward
+        ? `Streak ${completionResult.dailyStreak ?? 0} · +${completionResult.hintReward} hint${completionResult.hintReward === 1 ? '' : 's'} earned`
+        : `Streak ${completionResult?.dailyStreak ?? 0} · No new reward`
+      : `All ${puzzle.words.length} words found`;
 
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.screen}>
       <LoopingBackground opacity={isDark ? 0.06 : 0.18} />
       <Header title={title} subtitle={subtitle} onBack={goBack} onRestart={restartPuzzle} />
-      <View style={styles.content}>
+      <ScrollView
+        style={styles.contentScroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <NdsText
           className="text-nds-9 font-nds-black tracking-nds-label text-nds-text dark:text-nds-dark-text"
           accessibilityLabel={`Elapsed time ${formatElapsedTime(elapsedMs)}`}
@@ -232,10 +365,12 @@ export default function GameRoute() {
         </NdsText>
         <View className="flex-row items-center justify-between" style={styles.statusRow}>
           <NdsText numberOfLines={1} className="text-nds-9 font-nds-black tracking-nds-label text-[#006699] dark:text-nds-dark-cyan">
-            THEME · {puzzle.theme.toUpperCase()}
+            {mode === 'daily' ? `Theme: ${puzzle.theme.toUpperCase()}` : `THEME · ${puzzle.theme.toUpperCase()}`}
           </NdsText>
           <NdsText className="text-nds-9 font-nds-black tracking-nds-label text-nds-text dark:text-nds-dark-text">
-            {found.length}/{puzzle.words.length} FOUND
+            {mode === 'daily'
+              ? `Found ${found.length} / ${puzzle.words.length}`
+              : `${found.length}/${puzzle.words.length} FOUND`}
           </NdsText>
         </View>
         <View
@@ -273,10 +408,11 @@ export default function GameRoute() {
             onSelectionRelease={clearPeek}
             hintedWord={hintedWord}
             revealedWord={revealedWord}
+            missShortSelections={mode === 'daily'}
             hapticsEnabled={settings.haptics}
           />
         </View>
-        <WordList puzzle={puzzle} found={found} />
+        <WordList puzzle={puzzle} found={found} showOnlyFound={mode === 'daily'} />
         <View className="flex-row items-center" style={styles.hintControls}>
           <View style={styles.hintButtonSlot}>
             <Button
@@ -316,20 +452,34 @@ export default function GameRoute() {
             </NdsText>
           </View>
         </View>
-      </View>
+      </ScrollView>
       <LevelCompleteModal
         visible={showComplete}
-        title={mode === 'campaign' ? `Level ${level} complete!` : 'Puzzle solved!'}
-        subtitle={`All ${puzzle.words.length} words found`}
+        title={
+          mode === 'campaign'
+            ? `Level ${level} complete!`
+            : mode === 'daily'
+              ? 'Daily complete!'
+              : 'Puzzle solved!'
+        }
+        subtitle={completionSubtitle}
         stars={completionResult?.stars}
         time={completionResult ? formatElapsedTime(completionResult.elapsedMs) : undefined}
         score={completionResult?.score}
         isNewBest={completionResult?.isNewBest}
-        actions={[
-          { title: mode === 'campaign' ? 'Next level →' : 'Next puzzle →', onPress: loadNext },
-          { title: mode === 'campaign' ? 'Level map' : 'Change size', onPress: goBack, variant: 'secondary' },
-          { title: 'Home', onPress: () => router.dismissTo('/'), variant: 'secondary' },
-        ]}
+        actions={
+          mode === 'daily'
+            ? [{ title: 'Home', onPress: () => router.dismissTo('/'), variant: 'secondary' }]
+            : [
+                { title: mode === 'campaign' ? 'Next level →' : 'Next puzzle →', onPress: loadNext },
+                {
+                  title: mode === 'campaign' ? 'Level map' : 'Change size',
+                  onPress: goBack,
+                  variant: 'secondary',
+                },
+                { title: 'Home', onPress: () => router.dismissTo('/'), variant: 'secondary' },
+              ]
+        }
       />
     </SafeAreaView>
   );
@@ -342,8 +492,9 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: 'transparent',
   },
+  contentScroll: { flex: 1, width: '100%' },
   content: {
-    flex: 1,
+    flexGrow: 1,
     width: '100%',
     alignItems: 'center',
     gap: 8,

@@ -1,14 +1,14 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn, useReducedMotion } from 'react-native-reanimated';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   ChevronRight,
+  Flame,
   Gamepad2,
   Infinity as InfinityIcon,
   Settings,
   Sparkles,
-  Zap,
 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoopingBackground } from '../components/DesignTextures';
@@ -18,15 +18,73 @@ import { useProgress } from '../state/ProgressContext';
 import { sizeForLevel } from '../game/tiers';
 import { playSfx } from '../audio/sound';
 import { useColorScheme } from 'nativewind';
+import { dailyThemeForDate, dailyWordCount, getDateKey, visibleStreak } from '../game/daily';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { highestLevel } = useProgress();
+  const {
+    highestLevel,
+    dailyStreak,
+    bestStreak,
+    lastDailyCompletedKey,
+    dailyHistory,
+    dailyInProgress,
+  } = useProgress();
   const { colorScheme } = useColorScheme();
   const reducedMotion = useReducedMotion();
   const isDark = colorScheme === 'dark';
+  const [todayKey, setTodayKey] = React.useState(() => getDateKey(new Date()));
   const enterCard = (delay: number) =>
     reducedMotion ? undefined : FadeInDown.delay(delay).springify().damping(14);
+  useFocusEffect(
+    React.useCallback(() => {
+      let timeout: ReturnType<typeof setTimeout>;
+      const refreshDate = () => {
+        const now = new Date();
+        const nextMidnight = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() + 1,
+          0,
+          0,
+          1
+        );
+        const key = getDateKey(now);
+        setTodayKey((current) => (current === key ? current : key));
+        timeout = setTimeout(refreshDate, Math.max(1000, nextMidnight.getTime() - now.getTime()));
+      };
+      refreshDate();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') {
+          clearTimeout(timeout);
+          refreshDate();
+        }
+      });
+      return () => {
+        clearTimeout(timeout);
+        subscription.remove();
+      };
+    }, [])
+  );
+  const dailyTheme = dailyThemeForDate(todayKey).toUpperCase();
+  const dailyWordTotal = dailyWordCount(todayKey);
+  const todayResult = dailyHistory.find((entry) => entry.dateKey === todayKey);
+  const todayProgress = dailyInProgress?.dateKey === todayKey ? dailyInProgress : null;
+  const hasDailyProgress = Boolean(
+    todayProgress &&
+      (todayProgress.foundWords.length > 0 ||
+        todayProgress.elapsedMs > 0 ||
+        todayProgress.hintsUsed > 0)
+  );
+  const dailyStatus = todayResult
+    ? `COMPLETED · ${todayResult.stars} STAR${todayResult.stars === 1 ? '' : 'S'}`
+    : hasDailyProgress && todayProgress
+      ? `IN PROGRESS ${todayProgress.foundWords.length}/${dailyWordTotal}`
+      : 'NOT STARTED';
+  const currentStreak = visibleStreak(
+    { dailyStreak, bestStreak, lastDailyCompletedKey },
+    todayKey
+  );
 
   return (
     <SafeAreaView
@@ -143,26 +201,43 @@ export default function HomeScreen() {
             </Animated.View>
           </View>
 
-          <View style={[styles.streakCard, isDark && styles.darkCard]}>
-            <View className="flex-row items-center" style={styles.cardRow}>
-              <View style={styles.streakIcon}>
-                <Zap size={19} color="#b27602" fill="#f2b52c" />
+          <Animated.View entering={enterCard(510)}>
+            <Pressable
+              onPress={() => {
+                playSfx('confirm');
+                router.push('/game?mode=daily');
+              }}
+              style={({ pressed }) => [
+                styles.streakCard,
+                isDark && styles.darkCard,
+                pressed && styles.pressedCard,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Daily Challenge, theme ${dailyTheme}, ${dailyStatus}, ${currentStreak} day streak`}
+            >
+              <View className="flex-row items-center" style={styles.cardRow}>
+                <View style={styles.streakIcon}>
+                  <Flame size={19} color="#b27602" fill="#f2b52c" />
+                </View>
+                <View style={styles.cardCopy}>
+                  <NdsText className="text-nds-11 font-nds-black text-nds-text dark:text-nds-dark-text">
+                    Daily Challenge
+                  </NdsText>
+                  <NdsText className="text-nds-8 text-nds-muted dark:text-nds-dark-muted">
+                    THEME · {dailyTheme}
+                  </NdsText>
+                  <NdsText className="text-nds-7 font-nds-black tracking-nds-label text-nds-muted dark:text-nds-dark-muted">
+                    {dailyStatus}
+                  </NdsText>
+                </View>
+                <View style={styles.dayPill}>
+                  <NdsText className="text-nds-7 font-nds-black tracking-nds-label text-[#006699]">
+                    {currentStreak} DAY{currentStreak === 1 ? '' : 'S'}
+                  </NdsText>
+                </View>
               </View>
-              <View style={styles.cardCopy}>
-                <NdsText className="text-nds-11 font-nds-black text-nds-text dark:text-nds-dark-text">
-                  Start your streak
-                </NdsText>
-                <NdsText className="text-nds-8 text-nds-muted dark:text-nds-dark-muted">
-                  Complete a puzzle today
-                </NdsText>
-              </View>
-              <View style={styles.dayPill}>
-                <NdsText className="text-nds-8 font-nds-black tracking-nds-label text-[#006699]">
-                  DAY 1
-                </NdsText>
-              </View>
-            </View>
-          </View>
+            </Pressable>
+          </Animated.View>
         </View>
       </ScrollView>
     </SafeAreaView>

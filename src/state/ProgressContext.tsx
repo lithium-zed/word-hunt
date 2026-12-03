@@ -11,8 +11,19 @@ import {
   canAfford,
   INITIAL_HINT_CHARGES,
 } from '../game/hints';
+import {
+  getDateKey,
+  updateStreak,
+  type DailyHistoryEntry,
+  type DailyProgress,
+} from '../game/daily';
 
 export type Settings = SavedProgress['settings'];
+export interface DailyCompletionOutcome {
+  firstCompletion: boolean;
+  streak: number;
+  hintReward: number;
+}
 
 const KEY = 'wordhunt:v1';
 const DEFAULT: SavedProgress = {
@@ -21,6 +32,11 @@ const DEFAULT: SavedProgress = {
   unlimitedSolved: {},
   campaignBests: {},
   unlimitedBests: {},
+  dailyStreak: 0,
+  bestStreak: 0,
+  lastDailyCompletedKey: null,
+  dailyHistory: [],
+  dailyInProgress: null,
   settings: DEFAULT_SETTINGS,
 };
 
@@ -28,6 +44,12 @@ interface Ctx extends SavedProgress {
   ready: boolean;
   completeLevel: (level: number, result: CompletionMetrics) => boolean;
   recordUnlimited: (size: number, result: CompletionMetrics) => boolean;
+  saveDailyProgress: (progress: DailyProgress | null) => void;
+  recordDailyCompletion: (
+    dateKey: string,
+    theme: string,
+    result: CompletionMetrics & { hintsUsed: number }
+  ) => DailyCompletionOutcome;
   spendHint: (cost: number) => boolean;
   grantHintCharges: (amount: number) => void;
   setSetting: (key: 'sound' | 'music' | 'haptics', value: boolean) => void;
@@ -41,12 +63,15 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<SavedProgress>(DEFAULT);
   const [ready, setReady] = useState(false);
   const hintBalance = useRef(INITIAL_HINT_CHARGES);
+  const dataRef = useRef(DEFAULT);
 
   useEffect(() => {
     let active = true;
     loadJSON<unknown>(KEY).then((saved) => {
       if (!active) return;
-      const normalized = normalizeSavedProgress(saved);
+      const todayKey = getDateKey(new Date());
+      const normalized = normalizeSavedProgress(saved, todayKey);
+      dataRef.current = normalized;
       hintBalance.current = normalized.hintCharges;
       setData(normalized);
       setReady(true);
@@ -57,11 +82,12 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const update = useCallback((fn: (d: SavedProgress) => SavedProgress) => {
-    setData((prev) => {
-      const next = fn(prev);
-      if (next !== prev) saveJSON(KEY, next);
-      return next;
-    });
+    const previous = dataRef.current;
+    const next = fn(previous);
+    if (next === previous) return;
+    dataRef.current = next;
+    setData(next);
+    void saveJSON(KEY, next);
   }, []);
 
   const value = useMemo<Ctx>(
@@ -69,29 +95,109 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       ...data,
       ready,
       completeLevel: (level, result) => {
-        const { isNewBest } = updateCampaignBest(data.campaignBests[level], result);
-        const earnsThreeStarHint =
-          result.stars === 3 && (data.campaignBests[level]?.bestStars ?? 0) < 3;
-        const nextHintBalance = earnsThreeStarHint
-          ? addCharges(hintBalance.current, 1)
-          : hintBalance.current;
-        if (earnsThreeStarHint) hintBalance.current = nextHintBalance;
-        update((d) => ({
-          ...d,
-          highestLevel: level >= d.highestLevel ? level + 1 : d.highestLevel,
-          hintCharges: nextHintBalance,
-          campaignBests: { ...d.campaignBests, [level]: updateCampaignBest(d.campaignBests[level], result).best },
-        }));
+        let isNewBest = false;
+        update((d) => {
+          const current = d.campaignBests[level];
+          const nextBest = updateCampaignBest(current, result);
+          isNewBest = nextBest.isNewBest;
+          const earnsThreeStarHint = result.stars === 3 && (current?.bestStars ?? 0) < 3;
+          const nextHintBalance = earnsThreeStarHint
+            ? addCharges(hintBalance.current, 1)
+            : hintBalance.current;
+          if (earnsThreeStarHint) hintBalance.current = nextHintBalance;
+          return {
+            ...d,
+            highestLevel: level >= d.highestLevel ? level + 1 : d.highestLevel,
+            hintCharges: nextHintBalance,
+            campaignBests: { ...d.campaignBests, [level]: nextBest.best },
+          };
+        });
         return isNewBest;
       },
       recordUnlimited: (size, result) => {
-        const { isNewBest } = updateUnlimitedBest(data.unlimitedBests[size], result);
-        update((d) => ({
-          ...d,
-          unlimitedSolved: { ...d.unlimitedSolved, [size]: (d.unlimitedSolved[size] ?? 0) + 1 },
-          unlimitedBests: { ...d.unlimitedBests, [size]: updateUnlimitedBest(d.unlimitedBests[size], result).best },
-        }));
+        let isNewBest = false;
+        update((d) => {
+          const nextBest = updateUnlimitedBest(d.unlimitedBests[size], result);
+          isNewBest = nextBest.isNewBest;
+          return {
+            ...d,
+            unlimitedSolved: {
+              ...d.unlimitedSolved,
+              [size]: (d.unlimitedSolved[size] ?? 0) + 1,
+            },
+            unlimitedBests: { ...d.unlimitedBests, [size]: nextBest.best },
+          };
+        });
         return isNewBest;
+      },
+      saveDailyProgress: (progress) => {
+        update((d) => {
+          if (!progress) {
+            return d.dailyInProgress === null ? d : { ...d, dailyInProgress: null };
+          }
+          const alreadyCompleted =
+            d.dailyHistory.some((entry) => entry.dateKey === progress.dateKey) ||
+            d.lastDailyCompletedKey === progress.dateKey;
+          const timeMovedBack =
+            d.lastDailyCompletedKey !== null && progress.dateKey < d.lastDailyCompletedKey;
+          if (alreadyCompleted || timeMovedBack) return d;
+          return { ...d, dailyInProgress: progress };
+        });
+      },
+      recordDailyCompletion: (dateKey, theme, result) => {
+        const current = dataRef.current;
+        const alreadyCompleted =
+          current.dailyHistory.some((entry) => entry.dateKey === dateKey) ||
+          current.lastDailyCompletedKey === dateKey;
+        const timeMovedBack =
+          current.lastDailyCompletedKey !== null && dateKey < current.lastDailyCompletedKey;
+        if (alreadyCompleted || timeMovedBack) {
+          return {
+            firstCompletion: false,
+            streak: current.dailyStreak,
+            hintReward: 0,
+          };
+        }
+
+        let outcome: DailyCompletionOutcome = {
+          firstCompletion: false,
+          streak: current.dailyStreak,
+          hintReward: 0,
+        };
+        update((d) => {
+          if (
+            d.dailyHistory.some((entry) => entry.dateKey === dateKey) ||
+            d.lastDailyCompletedKey === dateKey ||
+            (d.lastDailyCompletedKey !== null && dateKey < d.lastDailyCompletedKey)
+          ) {
+            return d;
+          }
+          const streakState = updateStreak(d, dateKey);
+          const hintReward = 1 + ([7, 30].includes(streakState.dailyStreak) ? 1 : 0);
+          const nextHintBalance = addCharges(hintBalance.current, hintReward);
+          hintBalance.current = nextHintBalance;
+          const entry: DailyHistoryEntry = {
+            dateKey,
+            theme,
+            stars: result.stars,
+            timeMs: result.elapsedMs,
+            score: result.score,
+            hintsUsed: result.hintsUsed,
+          };
+          outcome = {
+            firstCompletion: true,
+            streak: streakState.dailyStreak,
+            hintReward,
+          };
+          return {
+            ...d,
+            ...streakState,
+            hintCharges: nextHintBalance,
+            dailyHistory: [...d.dailyHistory, entry].slice(-60),
+            dailyInProgress: d.dailyInProgress?.dateKey === dateKey ? null : d.dailyInProgress,
+          };
+        });
+        return outcome;
       },
       spendHint: (cost) => {
         if (!canAfford(hintBalance.current, cost)) return false;

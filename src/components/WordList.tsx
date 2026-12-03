@@ -9,49 +9,63 @@ import { colors } from '../theme';
 interface Props {
   puzzle: Puzzle;
   found: PlacedWord[];
+  showOnlyFound?: boolean;
 }
 
-export default function WordList({ puzzle, found }: Props) {
+export default function WordList({ puzzle, found, showOnlyFound = false }: Props) {
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
+  const words = showOnlyFound
+    ? puzzle.words.filter((word) => found.some((item) => item.word === word.word))
+    : puzzle.words;
+  const chips = words.map((w) => {
+    const foundIndex = found.findIndex((f) => f.word === w.word);
+    const done = foundIndex >= 0;
+    const marker = MARKERS[foundIndex % MARKERS.length];
+    return (
+      <View
+        key={w.word}
+        className="flex-row items-center"
+        style={[
+          styles.chip,
+          isDark && styles.chipDark,
+          done && { backgroundColor: marker, borderColor: '#111111' },
+        ]}
+        accessibilityLabel={`${w.word}${done ? ', found' : ''}`}
+      >
+        {done && <Check size={12} color="#ffffff" strokeWidth={3} />}
+        <NdsText
+          className={done ? 'text-white' : 'text-nds-text dark:text-nds-dark-text'}
+          style={[styles.text, done && styles.textDone]}
+        >
+          {w.word}
+        </NdsText>
+      </View>
+    );
+  });
 
   return (
     <View style={styles.wrap}>
       <View className="flex-row items-center justify-between" style={styles.titleRow}>
         <NdsText className="text-nds-9 font-nds-black tracking-nds-spaced text-nds-text dark:text-nds-dark-text">
-          WORDS TO FIND
+          {showOnlyFound ? 'FOUND WORDS' : 'WORDS TO FIND'}
         </NdsText>
-        <NdsText className="text-nds-8 font-nds-black tracking-nds-label text-nds-muted dark:text-nds-dark-muted">
-          {puzzle.words.length - found.length} LEFT
-        </NdsText>
+        {!showOnlyFound ? (
+          <NdsText className="text-nds-8 font-nds-black tracking-nds-label text-nds-muted dark:text-nds-dark-muted">
+            {puzzle.words.length - found.length} LEFT
+          </NdsText>
+        ) : null}
       </View>
-      <View style={styles.chips}>
-      {puzzle.words.map((w) => {
-        const foundIndex = found.findIndex((f) => f.word === w.word);
-        const done = foundIndex >= 0;
-        const marker = MARKERS[foundIndex % MARKERS.length];
-        return (
-          <View
-            key={w.word}
-            className="flex-row items-center"
-            style={[
-              styles.chip,
-              isDark && styles.chipDark,
-              done && { backgroundColor: marker, borderColor: '#111111' },
-            ]}
-            accessibilityLabel={`${w.word}${done ? ', found' : ''}`}
-          >
-            {done && <Check size={12} color="#ffffff" strokeWidth={3} />}
-            <NdsText
-              className={done ? 'text-white' : 'text-nds-text dark:text-nds-dark-text'}
-              style={[styles.text, done && styles.textDone]}
-            >
-              {w.word}
-            </NdsText>
-          </View>
-        );
-      })}
-      </View>
+      {showOnlyFound ? (
+        <View
+          style={[styles.dailyChips, styles.dailyChipsWrap]}
+          accessibilityLabel="Found words"
+        >
+          {chips}
+        </View>
+      ) : (
+        <View style={styles.chips}>{chips}</View>
+      )}
     </View>
   );
 }
@@ -69,6 +83,14 @@ const styles = StyleSheet.create({
   wrap: { width: '100%', paddingHorizontal: 12 },
   titleRow: { marginBottom: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  dailyChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  dailyChipsWrap: { width: '100%', minHeight: 29 },
   chip: {
     minHeight: 29,
     paddingHorizontal: 9,

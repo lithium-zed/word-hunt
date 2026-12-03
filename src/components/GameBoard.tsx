@@ -25,6 +25,7 @@ import * as Haptics from 'expo-haptics';
 import { useColorScheme } from 'nativewind';
 import { playFound, playSfx, playTick } from '../audio/sound';
 import { matchSelection, type PlacedWord, type Puzzle } from '../game/generatePuzzle';
+import { cellSizeForBoard } from '../game/boardLayout';
 import { colors } from '../theme';
 
 interface Props {
@@ -36,6 +37,7 @@ interface Props {
   onSelectionRelease?: () => void;
   hintedWord?: PlacedWord | null;
   revealedWord?: PlacedWord | null;
+  missShortSelections?: boolean;
   hapticsEnabled?: boolean;
 }
 
@@ -131,10 +133,11 @@ export default function GameBoard({
   onSelectionRelease,
   hintedWord,
   revealedWord,
+  missShortSelections = false,
   hapticsEnabled = true,
 }: Props) {
   const { size, grid } = puzzle;
-  const cell = boardSize / size;
+  const cell = cellSizeForBoard(boardSize, size);
   const font = useFont(require('../../assets/fonts/NDS12.ttf'), cell * 0.58);
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
@@ -187,10 +190,10 @@ export default function GameBoard({
     const length = Math.max(Math.abs(r1 - r0), Math.abs(c1 - c0)) + 1;
     if (match && !found.some((word) => word.word === match.word)) {
       markWordFound(match);
-    } else if (!match && length >= 3) {
+    } else if (!match && (length >= 3 || missShortSelections)) {
       playSfx('miss');
     }
-  }, [found, puzzle, markWordFound]);
+  }, [found, missShortSelections, puzzle, markWordFound]);
 
   // Gesture callbacks update shared values after render on the UI thread.
   /* eslint-disable react-hooks/immutability */
