@@ -5,6 +5,7 @@ export interface Settings {
   sound: boolean;
   music: boolean;
   haptics: boolean; // vibration feedback while swiping
+  theme: 'light' | 'dark' | 'system';
 }
 
 interface Saved {
@@ -14,13 +15,18 @@ interface Saved {
 }
 
 const KEY = 'wordhunt:v1';
-const DEFAULT: Saved = { highestLevel: 1, unlimitedSolved: {}, settings: { sound: true, music: true, haptics: true } };
+const DEFAULT: Saved = {
+  highestLevel: 1,
+  unlimitedSolved: {},
+  settings: { sound: true, music: true, haptics: true, theme: 'system' },
+};
 
 interface Ctx extends Saved {
   ready: boolean;
   completeLevel: (level: number) => void;
   recordUnlimited: (size: number) => void;
-  setSetting: (key: keyof Settings, value: boolean) => void;
+  setSetting: (key: 'sound' | 'music' | 'haptics', value: boolean) => void;
+  setTheme: (theme: Settings['theme']) => void;
   resetProgress: () => void;
 }
 
@@ -59,6 +65,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
           unlimitedSolved: { ...d.unlimitedSolved, [size]: (d.unlimitedSolved[size] ?? 0) + 1 },
         })),
       setSetting: (key, v) => update((d) => ({ ...d, settings: { ...d.settings, [key]: v } })),
+      setTheme: (theme) => update((d) => ({ ...d, settings: { ...d.settings, theme } })),
       resetProgress: () => update((d) => ({ ...DEFAULT, settings: d.settings })), // keeps settings
     }),
     [data, ready, update]

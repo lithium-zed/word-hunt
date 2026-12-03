@@ -1,6 +1,10 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Check } from 'lucide-react-native';
+import { useColorScheme } from 'nativewind';
 import type { PlacedWord, Puzzle } from '../game/generatePuzzle';
+import NdsText from './NdsText';
+import { colors } from '../theme';
 
 interface Props {
   puzzle: Puzzle;
@@ -8,24 +12,83 @@ interface Props {
 }
 
 export default function WordList({ puzzle, found }: Props) {
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === 'dark';
+
   return (
     <View style={styles.wrap}>
+      <View className="flex-row items-center justify-between" style={styles.titleRow}>
+        <NdsText className="text-nds-9 font-nds-black tracking-nds-spaced text-nds-text dark:text-nds-dark-text">
+          WORDS TO FIND
+        </NdsText>
+        <NdsText className="text-nds-8 font-nds-black tracking-nds-label text-nds-muted dark:text-nds-dark-muted">
+          {puzzle.words.length - found.length} LEFT
+        </NdsText>
+      </View>
+      <View style={styles.chips}>
       {puzzle.words.map((w) => {
-        const done = found.some((f) => f.word === w.word);
+        const foundIndex = found.findIndex((f) => f.word === w.word);
+        const done = foundIndex >= 0;
+        const marker = MARKERS[foundIndex % MARKERS.length];
         return (
-          <View key={w.word} style={[styles.chip, done && styles.chipDone]}>
-            <Text style={[styles.text, done && styles.textDone]}>{w.word}</Text>
+          <View
+            key={w.word}
+            className="flex-row items-center"
+            style={[
+              styles.chip,
+              isDark && styles.chipDark,
+              done && { backgroundColor: marker, borderColor: '#111111' },
+            ]}
+            accessibilityLabel={`${w.word}${done ? ', found' : ''}`}
+          >
+            {done && <Check size={12} color="#ffffff" strokeWidth={3} />}
+            <NdsText
+              className={done ? 'text-white' : 'text-nds-text dark:text-nds-dark-text'}
+              style={[styles.text, done && styles.textDone]}
+            >
+              {w.word}
+            </NdsText>
           </View>
         );
       })}
+      </View>
     </View>
   );
 }
 
+const MARKERS = [
+  colors.markerPink,
+  colors.markerGold,
+  colors.markerViolet,
+  colors.markerGreen,
+  colors.markerOrange,
+  colors.markerBlue,
+];
+
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: '#3A3F63' },
-  chipDone: { backgroundColor: '#1F5F3A' },
-  text: { color: '#E9ECFF', fontWeight: '700', letterSpacing: 1 },
-  textDone: { textDecorationLine: 'line-through', opacity: 0.7 },
+  wrap: { width: '100%', paddingHorizontal: 12 },
+  titleRow: { marginBottom: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  chip: {
+    minHeight: 29,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    gap: 4,
+    borderWidth: 2,
+    borderColor: '#777777',
+    borderRadius: 2,
+    backgroundColor: '#ffffff',
+    shadowColor: '#888888',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    elevation: 2,
+  },
+  chipDark: {
+    backgroundColor: '#2c3135',
+    borderColor: '#858585',
+    shadowColor: '#050505',
+  },
+  text: { fontWeight: '900', letterSpacing: 0.5 },
+  textDone: { color: '#ffffff' },
 });
