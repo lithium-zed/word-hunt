@@ -44,3 +44,6 @@ example
 
 # licensed source audio pack (kept locally for importing)
 tools/ui_pack_source/
+
+#Figma design files (kept locally for importing)
+@_figma_make_ref/
