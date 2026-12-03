@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { BarChart3, LockKeyhole } from 'lucide-react-native';
 import Header from '../components/Header';
+import { PanelTexture } from '../components/SurfaceTextures';
 import { useProgress } from '../state/ProgressContext';
 import { sizeForLevel } from '../game/tiers';
 import { playSfx } from '../audio/sound';
@@ -22,9 +23,10 @@ export default function LevelsScreen() {
   const data = useMemo(() => Array.from({ length: total }, (_, index) => index + 1), [total]);
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: palette.screen }]}>
+    <SafeAreaView style={styles.screen}>
       <Header title="Levels" />
       <View style={[styles.progressPanel, { backgroundColor: palette.panel, borderColor: palette.dark }]}>
+        <PanelTexture isDark={palette.isDark} />
         <View style={styles.progressCopy}>
           <View style={styles.world}>
             <BarChart3 size={17} color={palette.accentDark} />
@@ -73,6 +75,7 @@ export default function LevelsScreen() {
                 pressed && !locked && styles.pressed,
               ]}
             >
+              <PanelTexture isDark={palette.isDark} opacity={locked ? 0.16 : 0.12} />
               {locked ? <LockKeyhole size={17} color={palette.muted} /> : null}
               {!locked && <Text style={[styles.num, { color: current ? palette.dark : palette.text }]}>{item}</Text>}
               {!locked && (
@@ -89,14 +92,14 @@ export default function LevelsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, alignItems: 'center' },
-  progressPanel: { width: '92%', maxWidth: 448, marginTop: 12, padding: 12, borderWidth: 2, borderBottomWidth: 4, gap: 9 },
+  progressPanel: { width: '92%', maxWidth: 448, marginTop: 12, padding: 12, borderWidth: 2, borderBottomWidth: 4, gap: 9, overflow: 'hidden' },
   progressCopy: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   world: { flexDirection: 'row', gap: 7, alignItems: 'center' },
   worldText: { fontFamily: 'NDS12', fontSize: 12, letterSpacing: 0.5 },
   progressCount: { fontFamily: 'NDS12', fontSize: 11 },
   progressTrack: { height: 11, borderWidth: 1, padding: 2 },
   progressFill: { height: '100%' },
-  cell: { borderWidth: 1, borderBottomWidth: 3, borderRadius: 2, alignItems: 'center', justifyContent: 'center', gap: 1 },
+  cell: { borderWidth: 1, borderBottomWidth: 3, borderRadius: 2, alignItems: 'center', justifyContent: 'center', gap: 1, overflow: 'hidden' },
   pressed: { transform: [{ translateY: 2 }], borderBottomWidth: 1 },
   num: { fontFamily: 'NDS12', fontSize: 18 },
   sub: { fontFamily: 'NDS12', fontSize: 8 },

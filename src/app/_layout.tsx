@@ -1,13 +1,24 @@
-import React, { useEffect, useState } from 'react';
-import { Stack } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useReducedMotion } from 'react-native-reanimated';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import BootSplash from '../components/BootSplash';
+import { AMBIENT_TEXTURE_TILE_SIZE, AmbientScreenTexture } from '../components/SurfaceTextures';
 import SoundProvider from '../audio/SoundProvider';
 import { ProgressProvider, useProgress } from '../state/ProgressContext';
+
+const SYSTEM_BAR_HEIGHT = 28;
 
 export default function RootLayout() {
   const [fontLoaded, fontError] = useFonts({ NDS12: require('../../assets/fonts/nds12/NDS12.ttf') });
@@ -30,6 +41,14 @@ function ConsoleApp() {
   const { palette, finishBoot, ready } = useProgress();
   const [showSplash, setShowSplash] = useState(true);
   const reducedMotion = useReducedMotion();
+  const navigationTheme = useMemo(() => {
+    const theme = palette.isDark ? DarkTheme : DefaultTheme;
+    return { ...theme, colors: { ...theme.colors, background: 'transparent' } };
+  }, [palette.isDark]);
+  const textureOffset = useSharedValue(0);
+  const textureStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: textureOffset.value }, { translateY: textureOffset.value }],
+  }));
 
   useEffect(() => {
     if (!ready) return;
@@ -40,25 +59,45 @@ function ConsoleApp() {
     return () => clearTimeout(timer);
   }, [finishBoot, ready, reducedMotion]);
 
+  /* eslint-disable react-hooks/immutability */
+  useEffect(() => {
+    if (reducedMotion) return;
+    textureOffset.value = withRepeat(
+      withTiming(AMBIENT_TEXTURE_TILE_SIZE, { duration: 22000, easing: Easing.linear }),
+      -1,
+      false,
+    );
+    return () => cancelAnimation(textureOffset);
+  }, [reducedMotion, textureOffset]);
+  /* eslint-enable react-hooks/immutability */
+
   return (
     <View style={[styles.backdrop, { backgroundColor: palette.exterior }]}>
       <View style={[styles.device, { backgroundColor: palette.screen, borderColor: palette.dark }]}>
         <StatusBar style={palette.isDark ? 'light' : 'dark'} />
-        <View style={[styles.systemBar, { backgroundColor: palette.accent, borderBottomColor: palette.dark }]}>
-          <View style={styles.systemSpacer} />
-          <Text style={styles.systemTitle}>PUZZLE SYSTEM</Text>
-          <View style={styles.systemSpacer} />
-        </View>
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: palette.screen },
-            animation: 'slide_from_right',
-            animationDuration: 260,
-          }}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.ambientTexture,
+            { opacity: palette.isDark ? 0.08 : 0.12 },
+            textureStyle,
+          ]}
         >
-          <Stack.Screen name="game" options={{ animation: 'fade_from_bottom' }} />
-        </Stack>
+          <AmbientScreenTexture isDark={palette.isDark} />
+        </Animated.View>
+        <View style={[styles.systemBar, { backgroundColor: palette.accent, borderBottomColor: palette.dark }]} />
+        <ThemeProvider value={navigationTheme}>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: 'transparent' },
+              animation: 'slide_from_right',
+              animationDuration: 260,
+            }}
+          >
+            <Stack.Screen name="game" options={{ animation: 'fade_from_bottom' }} />
+          </Stack>
+        </ThemeProvider>
         {showSplash && <BootSplash />}
       </View>
     </View>
@@ -80,13 +119,12 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 8,
   },
-  systemBar: {
-    height: 28,
-    borderBottomWidth: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
+  ambientTexture: {
+    position: 'absolute',
+    top: SYSTEM_BAR_HEIGHT - AMBIENT_TEXTURE_TILE_SIZE,
+    left: -AMBIENT_TEXTURE_TILE_SIZE,
+    right: -AMBIENT_TEXTURE_TILE_SIZE,
+    bottom: -AMBIENT_TEXTURE_TILE_SIZE,
   },
-  systemSpacer: { flex: 1 },
-  systemTitle: { color: '#10202C', fontFamily: 'NDS12', fontSize: 10, letterSpacing: 1.5 },
+  systemBar: { height: SYSTEM_BAR_HEIGHT, borderBottomWidth: 2 },
 });

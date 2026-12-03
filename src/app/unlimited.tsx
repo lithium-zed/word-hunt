@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronRight, Grid3X3 } from 'lucide-react-native';
 import Header from '../components/Header';
+import { PanelTexture } from '../components/SurfaceTextures';
 import { useProgress } from '../state/ProgressContext';
 import { GRID_SIZES, TIERS } from '../game/tiers';
 import { playSfx } from '../audio/sound';
@@ -13,7 +14,7 @@ export default function UnlimitedScreen() {
   const { unlimitedSolved, palette } = useProgress();
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: palette.screen }]}>
+    <SafeAreaView style={styles.screen}>
       <Header title="Unlimited" />
       <View style={[styles.note, { borderColor: palette.line, backgroundColor: palette.panel }]}>
         <Text style={[styles.hint, { color: palette.muted }]}>PICK A GRID AND PLAY YOUR WAY</Text>
@@ -38,6 +39,7 @@ export default function UnlimitedScreen() {
                 router.push({ pathname: '/game', params: { mode: 'unlimited', size: String(size) } });
               }}
             >
+              <PanelTexture isDark={palette.isDark} opacity={0.28} />
               <View style={[styles.gridIcon, { backgroundColor: accent, borderColor: palette.dark }]}>
                 <Grid3X3 size={22} color={palette.dark} strokeWidth={2.5} />
               </View>
@@ -76,6 +78,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    overflow: 'hidden',
   },
   pressed: { transform: [{ translateY: 2 }], borderBottomWidth: 2 },
   gridIcon: { width: 43, height: 43, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

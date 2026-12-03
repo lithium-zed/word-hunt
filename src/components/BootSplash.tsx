@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { APP_NAME } from '../theme';
 import { useProgress } from '../state/ProgressContext';
+import WordHuntLogo from './WordHuntLogo';
 
 export default function BootSplash() {
   const { palette } = useProgress();
@@ -61,20 +62,7 @@ export default function BootSplash() {
           </>
         )}
         <View style={styles.logo}>
-          <View style={styles.wordRow}>
-            {'WORD'.split('').map((letter, index) => (
-              <Text
-                key={`${letter}-${index}`}
-                style={[
-                  styles.logoLetter,
-                  { backgroundColor: LOGO_COLORS[index], color: palette.dark, borderColor: palette.dark },
-                ]}
-              >
-                {letter}
-              </Text>
-            ))}
-          </View>
-          <Text style={[styles.hunt, { color: palette.text }]}>HUNT</Text>
+          <WordHuntLogo width={280} />
         </View>
         <Text style={[styles.initializing, { color: palette.muted }]}>INITIALIZING LETTER GRID</Text>
         <Text style={[styles.ready, { color: palette.accentDark }]}>READY TO SEARCH</Text>
@@ -91,8 +79,6 @@ export default function BootSplash() {
     </Animated.View>
   );
 }
-
-const LOGO_COLORS = ['#30BAF3', '#F2BD42', '#32B98A', '#E9537F'];
 
 const styles = StyleSheet.create({
   root: {
@@ -113,18 +99,6 @@ const styles = StyleSheet.create({
   scanlines: { ...StyleSheet.absoluteFill, zIndex: 1 },
   scanline: { position: 'absolute', left: 0, right: 0, height: 1, opacity: 0.07 },
   logo: { alignItems: 'center', marginBottom: 22 },
-  wordRow: { flexDirection: 'row', gap: 3 },
-  logoLetter: {
-    width: 43,
-    height: 48,
-    textAlign: 'center',
-    textAlignVertical: 'center',
-    fontFamily: 'NDS12',
-    fontSize: 24,
-    borderWidth: 2,
-    borderBottomWidth: 4,
-  },
-  hunt: { marginTop: 6, fontFamily: 'NDS12', fontSize: 32, letterSpacing: 7 },
   initializing: { fontFamily: 'NDS12', fontSize: 11, letterSpacing: 1 },
   ready: { fontFamily: 'NDS12', fontSize: 14, letterSpacing: 1 },
   loader: { flexDirection: 'row', gap: 4, marginTop: 10 },

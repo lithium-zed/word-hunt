@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Music2, Moon, Palette, Sun, Volume2, Vibrate, Zap } from 'lucide-react-native';
 import Button from '../components/Button';
 import Header from '../components/Header';
+import { PanelTexture } from '../components/SurfaceTextures';
 import { useProgress } from '../state/ProgressContext';
 import { playSfx, setSfxEnabled } from '../audio/sound';
 import type { ThemeMode } from '../theme';
@@ -30,7 +31,7 @@ export default function SettingsScreen() {
   const [done, setDone] = useState(false);
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: palette.screen }]}>
+    <SafeAreaView style={styles.screen}>
       <Header title="Settings" />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.section}>
@@ -39,6 +40,7 @@ export default function SettingsScreen() {
             <Text style={[styles.sectionText, { color: palette.text }]}>APPEARANCE</Text>
           </View>
           <View style={[styles.panel, { backgroundColor: palette.panel, borderColor: palette.dark }]}>
+            <PanelTexture isDark={palette.isDark} />
             <Text style={[styles.label, { color: palette.text }]}>Color theme</Text>
             <Text style={[styles.description, { color: palette.muted }]}>Choose how Word Hunt looks</Text>
             <View style={[styles.themeControl, { borderColor: palette.dark }]}>
@@ -73,6 +75,7 @@ export default function SettingsScreen() {
             <Text style={[styles.sectionText, { color: palette.text }]}>GAME FEEDBACK</Text>
           </View>
           <View style={[styles.panel, styles.feedbackPanel, { backgroundColor: palette.panel, borderColor: palette.dark }]}>
+            <PanelTexture isDark={palette.isDark} />
             <SettingRow
               label="Sound effects"
               description="Taps and celebrations"
@@ -177,7 +180,7 @@ const styles = StyleSheet.create({
   section: { width: '100%', maxWidth: 448, gap: 8 },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 2 },
   sectionText: { fontFamily: 'NDS12', fontSize: 11, letterSpacing: 0.6 },
-  panel: { padding: 12, borderWidth: 2, borderBottomWidth: 4, borderRadius: 2 },
+  panel: { padding: 12, borderWidth: 2, borderBottomWidth: 4, borderRadius: 2, overflow: 'hidden' },
   feedbackPanel: { paddingTop: 2, paddingBottom: 2 },
   label: { fontFamily: 'NDS12', fontSize: 13 },
   description: { fontFamily: 'NDS12', fontSize: 9, marginTop: 3 },

@@ -6,6 +6,7 @@ import { ArrowLeft, Lightbulb, RefreshCw } from 'lucide-react-native';
 import GameBoard from '../components/GameBoard';
 import WordList from '../components/WordList';
 import { useGoBack } from '../components/Header';
+import { PanelTexture } from '../components/SurfaceTextures';
 import LevelCompleteModal from '../components/LevelCompleteModal';
 import { levelPuzzle, unlimitedPuzzle, type PlacedWord, type Puzzle } from '../game/generatePuzzle';
 import { levelIntro } from '../game/tiers';
@@ -76,7 +77,7 @@ export default function GameRoute() {
   const title = mode === 'campaign' ? `LEVEL ${level}` : 'UNLIMITED';
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: palette.screen }]}>
+    <SafeAreaView style={styles.screen}>
       <View style={[styles.header, { backgroundColor: palette.accent, borderBottomColor: palette.dark }]}>
         <Pressable
           accessibilityRole="button"
@@ -112,6 +113,7 @@ export default function GameRoute() {
       </View>
       <View style={styles.content}>
         <View style={styles.progress}>
+          <PanelTexture isDark={palette.isDark} opacity={0.2} />
           <View style={styles.progressCopy}>
             <Text style={[styles.topic, { color: palette.text }]}>{puzzle.theme.toUpperCase()}</Text>
             <Text style={[styles.counter, { color: palette.text }]} accessibilityLiveRegion="polite">
@@ -181,7 +183,7 @@ const styles = StyleSheet.create({
   modeTitle: { fontFamily: 'NDS12', fontSize: 10, letterSpacing: 0.8 },
   sizeTitle: { fontFamily: 'NDS12', fontSize: 14, marginTop: 1 },
   content: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 8 },
-  progress: { width: '100%', maxWidth: 440, paddingHorizontal: 16, gap: 5 },
+  progress: { width: '100%', maxWidth: 440, paddingHorizontal: 16, gap: 5, overflow: 'hidden' },
   progressCopy: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   topic: { fontFamily: 'NDS12', fontSize: 11, letterSpacing: 0.7 },
   counter: { fontFamily: 'NDS12', fontSize: 10 },
