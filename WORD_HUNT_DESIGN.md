@@ -314,7 +314,9 @@ The app's native Expo icon source is in [assets/expo.icon/](./assets/expo.icon/)
   [nativewind-env.d.ts](./nativewind-env.d.ts), [svg.d.ts](./svg.d.ts) —
   TypeScript and module declarations.
 - [eslint.config.js](./eslint.config.js) — Expo ESLint configuration.
-- [README.md](./README.md) — short project introduction and run instructions.
+- [README.md](./README.md) — app overview, features, game design, rules,
+  theme, and run instructions.
+- [RELEASE_NOTES.md](./RELEASE_NOTES.md) — v0.5 release summary.
 - [CREDITS.md](./CREDITS.md) — asset attribution.
 - [FIGMA_PORTING_CHECKLIST.md](./FIGMA_PORTING_CHECKLIST.md) — Figma
   screen/control/asset checklist.
@@ -361,9 +363,8 @@ Android static exports passed after the new packs were added.
   assets but are intentionally not rendered following visual review.
 - The NDS12 license is CC BY-NC-SA 3.0. Preserve its attribution and
   non-commercial/share-alike requirements when distributing the app.
-- The current [README.md](./README.md) is intentionally brief and still
-  mentions an older `src/components/GameScreen.tsx` location. The active
-  gameplay route is [src/app/game.tsx](./src/app/game.tsx).
+- [README.md](./README.md) describes the player-facing app and current
+  setup. The active gameplay route is [src/app/game.tsx](./src/app/game.tsx).
 - Update this guide in the same iteration as every future implementation or
   design change. Keep the affected file references, project behavior, work
   history, and verification notes current.
