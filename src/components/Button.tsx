@@ -10,11 +10,20 @@ type Props = {
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
+  onDisabledPress?: () => void;
   style?: StyleProp<ViewStyle>;
   sfx?: SfxName | null;
 };
 
-export default function Button({ title, onPress, variant = 'primary', disabled, style, sfx }: Props) {
+export default function Button({
+  title,
+  onPress,
+  variant = 'primary',
+  disabled,
+  onDisabledPress,
+  style,
+  sfx,
+}: Props) {
   const offset = useSharedValue(0);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ translateY: offset.value }] }));
   const { colorScheme } = useColorScheme();
@@ -23,10 +32,14 @@ export default function Button({ title, onPress, variant = 'primary', disabled, 
   return (
     <Pressable
       onPress={() => {
+        if (disabled) {
+          onDisabledPress?.();
+          return;
+        }
         if (sfx !== null) playSfx(sfx ?? (variant === 'primary' ? 'confirm' : 'tap'));
         onPress();
       }}
-      disabled={disabled}
+      disabled={disabled && !onDisabledPress}
       onPressIn={() => {
         // eslint-disable-next-line react-hooks/immutability -- Press events update Reanimated shared values.
         offset.value = withSpring(3, { damping: 15, stiffness: 400 });
@@ -36,6 +49,7 @@ export default function Button({ title, onPress, variant = 'primary', disabled, 
         offset.value = withSpring(0, { damping: 9, stiffness: 300 });
       }}
       accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled) }}
     >
       <Animated.View
         style={[

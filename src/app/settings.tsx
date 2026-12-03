@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Monitor, Moon, Palette, Sun, Volume2, VolumeX, Zap } from 'lucide-react-native';
+import { Lightbulb, Monitor, Moon, Palette, Sun, Volume2, VolumeX, Zap } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useColorScheme } from 'nativewind';
 import Button from '../components/Button';
@@ -9,6 +9,7 @@ import Header from '../components/Header';
 import NdsText from '../components/NdsText';
 import { useProgress, type Settings } from '../state/ProgressContext';
 import { playSfx, setSfxEnabled } from '../audio/sound';
+import { colors } from '../theme';
 
 function confirmReset(onYes: () => void) {
   if (Platform.OS === 'web') {
@@ -28,7 +29,7 @@ function confirmReset(onYes: () => void) {
 }
 
 export default function SettingsScreen() {
-  const { settings, setSetting, setTheme, resetProgress } = useProgress();
+  const { settings, hintCharges, setSetting, setTheme, resetProgress } = useProgress();
   const { colorScheme } = useColorScheme();
   const [done, setDone] = useState(false);
   const isDark = colorScheme === 'dark';
@@ -136,6 +137,26 @@ export default function SettingsScreen() {
               setSetting('haptics', value);
             }}
           />
+          <View
+            className="flex-row items-center"
+            style={[styles.row, isDark && styles.darkRow]}
+            accessibilityLabel={`${hintCharges} hint charges`}
+          >
+            <View style={[styles.settingIcon, { backgroundColor: colors.markerGold }]}>
+              <Lightbulb size={18} color="#ffffff" strokeWidth={2.5} />
+            </View>
+            <View style={styles.rowCopy}>
+              <NdsText className="text-nds-11 font-nds-bold text-nds-text dark:text-nds-dark-text">
+                Hint charges
+              </NdsText>
+              <NdsText className="text-nds-7 text-nds-muted dark:text-nds-dark-muted">
+                Available for Peek and Reveal
+              </NdsText>
+            </View>
+            <NdsText className="text-nds-12 font-nds-black text-nds-text dark:text-nds-dark-text">
+              {hintCharges}
+            </NdsText>
+          </View>
         </View>
 
         <View style={styles.resetArea}>

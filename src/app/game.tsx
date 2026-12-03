@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Lightbulb } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
@@ -10,8 +10,10 @@ import Header, { useGoBack } from '../components/Header';
 import LevelCompleteModal from '../components/LevelCompleteModal';
 import NdsText from '../components/NdsText';
 import { LoopingBackground } from '../components/DesignTextures';
+import Button from '../components/Button';
 import { levelPuzzle, unlimitedPuzzle, type PlacedWord, type Puzzle } from '../game/generatePuzzle';
 import { calculateParSeconds, calculateScore, calculateStars, formatElapsedTime } from '../game/scoring';
+import { canAfford, pickHintWord } from '../game/hints';
 import { levelIntro } from '../game/tiers';
 import { playSfx } from '../audio/sound';
 import { useProgress } from '../state/ProgressContext';
@@ -21,7 +23,7 @@ export default function GameRoute() {
   const router = useRouter();
   const goBack = useGoBack();
   const { width, height } = useWindowDimensions();
-  const { completeLevel, recordUnlimited, settings } = useProgress();
+  const { completeLevel, recordUnlimited, hintCharges, spendHint, settings } = useProgress();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
 
@@ -33,6 +35,9 @@ export default function GameRoute() {
     mode === 'campaign' ? levelPuzzle(Math.max(1, Number(params.level) || 1)) : unlimitedPuzzle(size)
   );
   const [found, setFound] = useState<PlacedWord[]>([]);
+  const [hintsUsed, setHintsUsed] = useState(0);
+  const [hintedWord, setHintedWord] = useState<PlacedWord | null>(null);
+  const [revealedWord, setRevealedWord] = useState<PlacedWord | null>(null);
   const [showComplete, setShowComplete] = useState(false);
   const [completionResult, setCompletionResult] = useState<{
     stars: number;
@@ -52,6 +57,12 @@ export default function GameRoute() {
 
   const boardSize = Math.min(Math.min(width, 430) - 36, height * 0.44, 390);
   const complete = puzzle.words.length > 0 && found.length === puzzle.words.length;
+  const unfoundWords = useMemo(
+    () => puzzle.words.filter((word) => !found.some((item) => item.word === word.word)),
+    [found, puzzle.words]
+  );
+  const canPeek = unfoundWords.length > 0 && canAfford(hintCharges, 1);
+  const canReveal = unfoundWords.length > 0 && canAfford(hintCharges, 2);
   const timerRunning = hasStarted && routeFocused && appActive && !showComplete && !complete;
   const progressSegments = puzzle.words.length
     ? Math.ceil((found.length / puzzle.words.length) * 10)
@@ -101,6 +112,45 @@ export default function GameRoute() {
     setHasStarted(false);
     setElapsedMs(0);
     setCompletionResult(null);
+    setHintsUsed(0);
+    setHintedWord(null);
+    setRevealedWord(null);
+  };
+
+  const handleWordFound = useCallback((word: PlacedWord) => {
+    setFound((previous) => [...previous, word]);
+  }, []);
+  const clearPeek = useCallback(() => setHintedWord(null), []);
+
+  const peekHint = () => {
+    const word = pickHintWord(unfoundWords, Math.random);
+    if (!word) {
+      playSfx('locked');
+      return;
+    }
+    if (hintedWord?.word === word.word) return;
+    if (!spendHint(1)) {
+      playSfx('locked');
+      return;
+    }
+    playSfx('tap');
+    setHintsUsed((previous) => previous + 1);
+    setHintedWord(word);
+  };
+
+  const revealHint = () => {
+    const word = pickHintWord(unfoundWords, Math.random);
+    if (!word) {
+      playSfx('locked');
+      return;
+    }
+    if (!spendHint(2)) {
+      playSfx('locked');
+      return;
+    }
+    playSfx('tap');
+    setHintsUsed((previous) => previous + 1);
+    setRevealedWord(word);
   };
 
   useEffect(() => {
@@ -132,15 +182,15 @@ export default function GameRoute() {
     startedAtRef.current = null;
     setElapsedMs(finalElapsedMs);
     const parSeconds = calculateParSeconds(puzzle.words.length, puzzle.size, mode);
-    const stars = calculateStars(0, finalElapsedMs, parSeconds);
-    const score = calculateScore(puzzle.words, finalElapsedMs / 1000, 0, parSeconds);
+    const stars = calculateStars(hintsUsed, finalElapsedMs, parSeconds);
+    const score = calculateScore(puzzle.words, finalElapsedMs / 1000, hintsUsed, parSeconds);
     const result = { stars, elapsedMs: finalElapsedMs, score };
     const isNewBest =
       mode === 'campaign'
         ? completeLevel(level, result)
         : recordUnlimited(size, result);
     setCompletionResult({ ...result, isNewBest });
-  }, [complete, completeLevel, level, mode, puzzle, readElapsedMs, recordUnlimited, size]);
+  }, [complete, completeLevel, hintsUsed, level, mode, puzzle, readElapsedMs, recordUnlimited, size]);
 
   const loadNext = () => {
     if (mode === 'campaign') {
@@ -218,12 +268,43 @@ export default function GameRoute() {
             puzzle={puzzle}
             boardSize={boardSize}
             found={found}
-            onWordFound={(w) => setFound((prev) => [...prev, w])}
+            onWordFound={handleWordFound}
             onBoardTouch={startTimer}
+            onSelectionRelease={clearPeek}
+            hintedWord={hintedWord}
+            revealedWord={revealedWord}
             hapticsEnabled={settings.haptics}
           />
         </View>
         <WordList puzzle={puzzle} found={found} />
+        <View className="flex-row items-center" style={styles.hintControls}>
+          <View style={styles.hintButtonSlot}>
+            <Button
+              title="Peek · 1"
+              onPress={peekHint}
+              disabled={!canPeek}
+              onDisabledPress={() => playSfx('locked')}
+              sfx={null}
+              style={styles.hintButton}
+            />
+          </View>
+          <View style={styles.hintButtonSlot}>
+            <Button
+              title="Reveal · 2"
+              onPress={revealHint}
+              disabled={!canReveal}
+              onDisabledPress={() => playSfx('locked')}
+              sfx={null}
+              style={styles.hintButton}
+            />
+          </View>
+          <NdsText
+            className="text-center text-nds-8 font-nds-black tracking-nds-label text-nds-text dark:text-nds-dark-text"
+            accessibilityLabel={`${hintCharges} hint charges`}
+          >
+            HINTS {hintCharges}
+          </NdsText>
+        </View>
         <View className="flex-row items-center" style={[styles.tip, isDark && styles.tipDark]}>
           <Lightbulb size={17} color="#b27602" />
           <View style={styles.tipCopy}>
@@ -270,6 +351,9 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   statusRow: { width: '100%', minHeight: 24, gap: 8 },
+  hintControls: { width: '100%', gap: 6 },
+  hintButtonSlot: { flex: 1, minWidth: 0 },
+  hintButton: { width: '100%', minWidth: 0 },
   progressTrack: {
     width: '100%',
     height: 11,

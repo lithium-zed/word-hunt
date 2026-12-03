@@ -1,9 +1,26 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import {
+  cancelAnimation,
+  useDerivedValue,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { Canvas, Path, RoundedRect, Skia, Text as SkiaText, useFont, type SkFont } from '@shopify/react-native-skia';
+import {
+  Canvas,
+  Circle,
+  Path,
+  RoundedRect,
+  Skia,
+  Text as SkiaText,
+  useFont,
+  type SkFont,
+} from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import { useColorScheme } from 'nativewind';
 import { playFound, playSfx, playTick } from '../audio/sound';
@@ -16,6 +33,9 @@ interface Props {
   found: PlacedWord[]; // controlled by parent
   onWordFound: (word: PlacedWord) => void;
   onBoardTouch?: () => void;
+  onSelectionRelease?: () => void;
+  hintedWord?: PlacedWord | null;
+  revealedWord?: PlacedWord | null;
   hapticsEnabled?: boolean;
 }
 
@@ -108,6 +128,9 @@ export default function GameBoard({
   found,
   onWordFound,
   onBoardTouch,
+  onSelectionRelease,
+  hintedWord,
+  revealedWord,
   hapticsEnabled = true,
 }: Props) {
   const { size, grid } = puzzle;
@@ -115,6 +138,7 @@ export default function GameBoard({
   const font = useFont(require('../../assets/fonts/NDS12.ttf'), cell * 0.58);
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
+  const reducedMotion = useReducedMotion();
 
   // Selection lives in shared values: dragging never re-renders React.
   const startR = useSharedValue(0);
@@ -122,24 +146,51 @@ export default function GameBoard({
   const endR = useSharedValue(0);
   const endC = useSharedValue(0);
   const trailOpacity = useSharedValue(0);
+  const hintPulse = useSharedValue(0);
 
   const tick = useCallback((length: number) => {
     playTick(length);
     if (hapticsEnabled) void Haptics.selectionAsync();
   }, [hapticsEnabled]);
   const notifyBoardTouch = useCallback(() => onBoardTouch?.(), [onBoardTouch]);
+  const notifySelectionRelease = useCallback(() => onSelectionRelease?.(), [onSelectionRelease]);
+
+  const markWordFound = useCallback((word: PlacedWord) => {
+    if (found.some((item) => item.word === word.word)) return;
+    playFound(found.length);
+    if (hapticsEnabled) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    onWordFound(word);
+  }, [found, hapticsEnabled, onWordFound]);
+
+  useEffect(() => {
+    if (revealedWord && !found.some((item) => item.word === revealedWord.word)) {
+      markWordFound(revealedWord);
+    }
+  }, [found, markWordFound, revealedWord]);
+
+  useEffect(() => {
+    cancelAnimation(hintPulse);
+    if (!hintedWord) {
+      hintPulse.value = 0;
+      return;
+    }
+    if (reducedMotion) {
+      hintPulse.value = 0.5;
+      return;
+    }
+    hintPulse.value = withRepeat(withTiming(1, { duration: 700 }), -1, true);
+    return () => cancelAnimation(hintPulse);
+  }, [hintedWord, hintPulse, reducedMotion]);
 
   const finish = useCallback((r0: number, c0: number, r1: number, c1: number) => {
     const match = matchSelection(puzzle, { r: r0, c: c0 }, { r: r1, c: c1 });
     const length = Math.max(Math.abs(r1 - r0), Math.abs(c1 - c0)) + 1;
-    if (match && !found.some((f) => f.word === match.word)) {
-      playFound(found.length);
-      if (hapticsEnabled) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      onWordFound(match);
+    if (match && !found.some((word) => word.word === match.word)) {
+      markWordFound(match);
     } else if (!match && length >= 3) {
       playSfx('miss');
     }
-  }, [puzzle, found, hapticsEnabled, onWordFound]);
+  }, [found, puzzle, markWordFound]);
 
   // Gesture callbacks update shared values after render on the UI thread.
   /* eslint-disable react-hooks/immutability */
@@ -169,9 +220,22 @@ export default function GameBoard({
         })
         .onFinalize(() => {
           scheduleOnRN(finish, startR.value, startC.value, endR.value, endC.value);
+          scheduleOnRN(notifySelectionRelease);
           trailOpacity.value = withTiming(0, { duration: 220 });
         }),
-    [cell, size, startR, startC, endR, endC, trailOpacity, tick, finish, notifyBoardTouch]
+    [
+      cell,
+      size,
+      startR,
+      startC,
+      endR,
+      endC,
+      trailOpacity,
+      tick,
+      finish,
+      notifyBoardTouch,
+      notifySelectionRelease,
+    ]
   );
   /* eslint-enable react-hooks/immutability */
 
@@ -195,6 +259,8 @@ export default function GameBoard({
     }
     return p.detach();
   });
+  const hintRadius = useDerivedValue(() => cell * (0.3 + hintPulse.value * 0.1));
+  const hintOpacity = useDerivedValue(() => 0.3 + (1 - hintPulse.value) * 0.7);
   const gridLines = useMemo(() => {
     const path = Skia.PathBuilder.Make();
     for (let index = 1; index < size; index++) {
@@ -290,6 +356,18 @@ export default function GameBoard({
               />
             );
           })}
+
+          {hintedWord ? (
+            <Circle
+              cx={(hintedWord.start.c + 0.5) * cell}
+              cy={(hintedWord.start.r + 0.5) * cell}
+              r={hintRadius}
+              color={colors.accent}
+              style="stroke"
+              strokeWidth={Math.max(2, cell * 0.05)}
+              opacity={hintOpacity}
+            />
+          ) : null}
 
           <Path path={selectionPath} color="#31bdf2" opacity={trailOpacity} />
 

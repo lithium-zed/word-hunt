@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CampaignBest, UnlimitedBest } from '../game/scoring';
+import { INITIAL_HINT_CHARGES, MAX_HINT_CHARGES } from '../game/hints';
 
 export interface SavedSettings {
   sound: boolean;
@@ -10,6 +11,7 @@ export interface SavedSettings {
 
 export interface SavedProgress {
   highestLevel: number;
+  hintCharges: number;
   unlimitedSolved: Record<number, number>;
   campaignBests: Record<number, CampaignBest>;
   unlimitedBests: Record<number, UnlimitedBest>;
@@ -78,6 +80,10 @@ export function normalizeSavedProgress(value: unknown): SavedProgress {
   const settings = isRecord(saved.settings) ? saved.settings : {};
   return {
     highestLevel: Math.max(1, nonNegativeInteger(saved.highestLevel, 1)),
+    hintCharges: Math.min(
+      MAX_HINT_CHARGES,
+      nonNegativeInteger(saved.hintCharges, INITIAL_HINT_CHARGES)
+    ),
     unlimitedSolved: normalizeCountMap(saved.unlimitedSolved),
     campaignBests: normalizeCampaignBests(saved.campaignBests),
     unlimitedBests: normalizeUnlimitedBests(saved.unlimitedBests),

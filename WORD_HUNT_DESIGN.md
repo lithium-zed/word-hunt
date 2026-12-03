@@ -68,6 +68,8 @@ actions.
   Unlimited presets, level-introduction messages, and par-time constants.
 - [src/game/scoring.ts](./src/game/scoring.ts) contains pure par-time, star,
   score, time-formatting, and best-record rules.
+- [src/game/hints.ts](./src/game/hints.ts) contains pure hint selection,
+  affordability, charge spending, and capped charge-earning rules.
 - [src/game/wordPacks.ts](./src/game/wordPacks.ts) contains themed vocabulary
   packs, including animals, food, space, nature, sports, and home.
 - [src/game/generatePuzzle.ts](./src/game/generatePuzzle.ts) builds grids,
@@ -96,8 +98,8 @@ actions.
 
 - [src/state/ProgressContext.tsx](./src/state/ProgressContext.tsx) owns
   `highestLevel`, campaign best stars/time/score, per-grid Unlimited solved
-  counts and best time/score, sound/music/haptics preferences, and the
-  Light/Dark/System theme choice.
+  counts and best time/score, the persisted hint balance, sound/music/haptics
+  preferences, and the Light/Dark/System theme choice.
 - [src/state/storage.ts](./src/state/storage.ts) reads and writes the saved
   JSON through AsyncStorage, normalizing missing or corrupt saved fields. The
   storage key is `wordhunt:v1`.
@@ -223,7 +225,11 @@ The app's native Expo icon source is in [assets/expo.icon/](./assets/expo.icon/)
    touch and pauses when play is interrupted; campaign and Unlimited results
    now save best stars, time, and score with backward-compatible storage
    normalization. Existing campaign unlocks still depend only on completion.
-8. **Handoff material:** added
+8. **Hints:** added persisted, capped hint charges; Peek pulses the first cell
+   of a randomly chosen unfound word, and Reveal marks a random unfound word
+   through the normal found-word feedback path. Three-star campaign records
+   grant a charge once per level; Daily reward hooks use the shared charge API.
+9. **Handoff material:** added
    [FIGMA_PORTING_CHECKLIST.md](./FIGMA_PORTING_CHECKLIST.md) for screens,
    controls, assets, and icons, and
    [NATIVEWIND_SETUP_SUMMARY.md](./NATIVEWIND_SETUP_SUMMARY.md) for setup
