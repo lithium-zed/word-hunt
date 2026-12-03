@@ -1,10 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useColorScheme } from 'react-native';
 import { loadJSON, saveJSON } from './storage';
+import { paletteFor, type Palette, type ThemeMode } from '../theme';
 
 export interface Settings {
   sound: boolean;
   music: boolean;
   haptics: boolean; // vibration feedback while swiping
+  theme: ThemeMode;
 }
 
 interface Saved {
@@ -14,13 +17,21 @@ interface Saved {
 }
 
 const KEY = 'wordhunt:v1';
-const DEFAULT: Saved = { highestLevel: 1, unlimitedSolved: {}, settings: { sound: true, music: true, haptics: true } };
+const DEFAULT: Saved = {
+  highestLevel: 1,
+  unlimitedSolved: {},
+  settings: { sound: true, music: true, haptics: true, theme: 'system' },
+};
 
 interface Ctx extends Saved {
   ready: boolean;
+  booted: boolean;
+  palette: Palette;
+  finishBoot: () => void;
   completeLevel: (level: number) => void;
   recordUnlimited: (size: number) => void;
-  setSetting: (key: keyof Settings, value: boolean) => void;
+  setSetting: (key: 'sound' | 'music' | 'haptics', value: boolean) => void;
+  setTheme: (theme: ThemeMode) => void;
   resetProgress: () => void;
 }
 
@@ -29,6 +40,9 @@ const ProgressContext = createContext<Ctx | null>(null);
 export function ProgressProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<Saved>(DEFAULT);
   const [ready, setReady] = useState(false);
+  const [booted, setBooted] = useState(false);
+  const systemScheme = useColorScheme();
+  const finishBoot = useCallback(() => setBooted(true), []);
 
   useEffect(() => {
     loadJSON<Saved>(KEY).then((saved) => {
@@ -51,6 +65,9 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     () => ({
       ...data,
       ready,
+      booted,
+      palette: paletteFor(data.settings.theme, systemScheme),
+      finishBoot,
       completeLevel: (level) =>
         update((d) => (level >= d.highestLevel ? { ...d, highestLevel: level + 1 } : d)),
       recordUnlimited: (size) =>
@@ -59,9 +76,10 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
           unlimitedSolved: { ...d.unlimitedSolved, [size]: (d.unlimitedSolved[size] ?? 0) + 1 },
         })),
       setSetting: (key, v) => update((d) => ({ ...d, settings: { ...d.settings, [key]: v } })),
+      setTheme: (theme) => update((d) => ({ ...d, settings: { ...d.settings, theme } })),
       resetProgress: () => update((d) => ({ ...DEFAULT, settings: d.settings })), // keeps settings
     }),
-    [data, ready, update]
+    [data, ready, booted, finishBoot, systemScheme, update]
   );
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
