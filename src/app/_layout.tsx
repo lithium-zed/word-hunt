@@ -1,15 +1,14 @@
-import '../../global.css';
-import React, { useEffect, useState } from 'react';
-import { Appearance, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import Animated, { FadeOut, useReducedMotion } from 'react-native-reanimated';
 import { useColorScheme } from 'nativewind';
+import { useEffect, useState } from 'react';
+import { Appearance, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { FadeOut, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import '../../global.css';
 import SoundProvider from '../audio/SoundProvider';
-import { ProgressProvider, useProgress } from '../state/ProgressContext';
 import {
   LoopingBackground,
   LoopingBackgroundProvider,
@@ -17,6 +16,7 @@ import {
 } from '../components/DesignTextures';
 import NdsText from '../components/NdsText';
 import WordHuntLogo from '../components/WordHuntLogo';
+import { ProgressProvider, useProgress } from '../state/ProgressContext';
 
 function SplashScreen({ reducedMotion, isDark }: { reducedMotion: boolean; isDark: boolean }) {
   return (
@@ -45,7 +45,7 @@ function SplashScreen({ reducedMotion, isDark }: { reducedMotion: boolean; isDar
           ))}
         </View>
         <NdsText className="mt-3 text-center text-nds-7 tracking-nds-caps text-[#5d6268] dark:text-nds-dark-muted">
-          WORD HUNT OS · V1.0
+          WORD HUNT · V0.5.0
         </NdsText>
       </View>
     </Animated.View>
