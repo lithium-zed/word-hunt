@@ -56,6 +56,7 @@ export default function Button({
           styles.base,
           isDark ? styles.dark : styles.light,
           styles[variant],
+          isDark && variant === 'secondary' && styles.darkSecondary,
           isDark && variant === 'danger' && styles.darkDanger,
           disabled && { opacity: 0.4 },
           style,
@@ -65,7 +66,7 @@ export default function Button({
         <NdsText
           className={
             variant === 'primary'
-              ? 'text-hex-171a1d dark:text-nds-dark-text'
+              ? 'text-hex-171a1d'
               : variant === 'danger'
                 ? 'text-hex-171a1d dark:text-white'
                 : 'text-nds-text dark:text-nds-dark-text'
@@ -99,6 +100,7 @@ const styles = StyleSheet.create({
   dark: { borderColor: '#858585', shadowColor: '#050505' },
   primary: { backgroundColor: '#31bdf2' },
   secondary: { backgroundColor: '#ffffff' },
+  darkSecondary: { backgroundColor: '#2c3135' },
   danger: { backgroundColor: '#e64c61' },
   darkDanger: { backgroundColor: '#8f2433', borderColor: '#d9707e' },
   text: { fontSize: 17, fontWeight: '900', textAlign: 'center' },
